@@ -1,0 +1,1797 @@
+{
+  "canvas": {
+    "logic": [
+      480,
+      270
+    ],
+    "tile": 16,
+    "scale": 3,
+    "filter": "nearest"
+  },
+  "sprites": [
+    {
+      "file": "assets/sprites/hero/hero_down_0.png",
+      "kind": "character",
+      "w": 22,
+      "h": 30,
+      "anchor": "bottom-center",
+      "note": "勇者朝下 帧0（待机=帧0）"
+    },
+    {
+      "file": "assets/sprites/hero/hero_down_1.png",
+      "kind": "character",
+      "w": 22,
+      "h": 30,
+      "anchor": "bottom-center",
+      "note": "勇者朝下 帧1"
+    },
+    {
+      "file": "assets/sprites/hero/hero_up_0.png",
+      "kind": "character",
+      "w": 22,
+      "h": 30,
+      "anchor": "bottom-center",
+      "note": "勇者朝上 帧0"
+    },
+    {
+      "file": "assets/sprites/hero/hero_up_1.png",
+      "kind": "character",
+      "w": 22,
+      "h": 30,
+      "anchor": "bottom-center",
+      "note": "勇者朝上 帧1"
+    },
+    {
+      "file": "assets/sprites/hero/hero_left_0.png",
+      "kind": "character",
+      "w": 22,
+      "h": 30,
+      "anchor": "bottom-center",
+      "note": "勇者朝左 帧0"
+    },
+    {
+      "file": "assets/sprites/hero/hero_left_1.png",
+      "kind": "character",
+      "w": 22,
+      "h": 30,
+      "anchor": "bottom-center",
+      "note": "勇者朝左 帧1"
+    },
+    {
+      "file": "assets/sprites/hero/hero_right_0.png",
+      "kind": "character",
+      "w": 22,
+      "h": 30,
+      "anchor": "bottom-center",
+      "note": "勇者朝右 帧0"
+    },
+    {
+      "file": "assets/sprites/hero/hero_right_1.png",
+      "kind": "character",
+      "w": 22,
+      "h": 30,
+      "anchor": "bottom-center",
+      "note": "勇者朝右 帧1"
+    },
+    {
+      "file": "assets/sprites/npcs/npc_shopkeeper.png",
+      "kind": "character",
+      "w": 20,
+      "h": 28,
+      "anchor": "bottom-center",
+      "note": "杂货商人（待机）"
+    },
+    {
+      "file": "assets/sprites/npcs/npc_blacksmith.png",
+      "kind": "character",
+      "w": 20,
+      "h": 28,
+      "anchor": "bottom-center",
+      "note": "铁匠（待机）"
+    },
+    {
+      "file": "assets/sprites/npcs/npc_villager.png",
+      "kind": "character",
+      "w": 20,
+      "h": 28,
+      "anchor": "bottom-center",
+      "note": "村民少女（待机）"
+    },
+    {
+      "file": "assets/sprites/npcs/npc_clerk.png",
+      "kind": "character",
+      "w": 20,
+      "h": 28,
+      "anchor": "bottom-center",
+      "note": "店员（可雇佣）"
+    },
+    {
+      "file": "assets/sprites/npcs/npc_gamedev.png",
+      "kind": "character",
+      "w": 20,
+      "h": 28,
+      "anchor": "bottom-center",
+      "note": "游戏开发者（可雇佣）"
+    },
+    {
+      "file": "assets/sprites/monsters/slime_0.png",
+      "kind": "monster",
+      "w": 18,
+      "h": 14,
+      "anchor": "bottom-center",
+      "note": "史莱姆 帧0"
+    },
+    {
+      "file": "assets/sprites/monsters/slime_1.png",
+      "kind": "monster",
+      "w": 18,
+      "h": 10,
+      "anchor": "bottom-center",
+      "note": "史莱姆 帧1（压扁）"
+    },
+    {
+      "file": "assets/sprites/monsters/bat_0.png",
+      "kind": "monster",
+      "w": 18,
+      "h": 12,
+      "anchor": "center",
+      "note": "蝙蝠 帧0（翅上）"
+    },
+    {
+      "file": "assets/sprites/monsters/bat_1.png",
+      "kind": "monster",
+      "w": 18,
+      "h": 11,
+      "anchor": "center",
+      "note": "蝙蝠 帧1（翅下）"
+    },
+    {
+      "file": "assets/sprites/monsters/skeleton_0.png",
+      "kind": "monster",
+      "w": 18,
+      "h": 28,
+      "anchor": "bottom-center",
+      "note": "骷髅兵 帧0"
+    },
+    {
+      "file": "assets/sprites/monsters/skeleton_1.png",
+      "kind": "monster",
+      "w": 18,
+      "h": 28,
+      "anchor": "bottom-center",
+      "note": "骷髅兵 帧1"
+    },
+    {
+      "file": "assets/sprites/monsters/goblin_0.png",
+      "kind": "monster",
+      "w": 20,
+      "h": 23,
+      "anchor": "bottom-center",
+      "note": "哥布林 帧0"
+    },
+    {
+      "file": "assets/sprites/monsters/goblin_1.png",
+      "kind": "monster",
+      "w": 20,
+      "h": 23,
+      "anchor": "bottom-center",
+      "note": "哥布林 帧1"
+    },
+    {
+      "file": "assets/buildings/building_guild.png",
+      "kind": "building",
+      "w": 96,
+      "h": 78,
+      "anchor": "bottom-center",
+      "note": "冒险者公会（剑）"
+    },
+    {
+      "file": "assets/buildings/building_store.png",
+      "kind": "building",
+      "w": 80,
+      "h": 62,
+      "anchor": "bottom-center",
+      "note": "杂货店（币）"
+    },
+    {
+      "file": "assets/buildings/building_alchemy.png",
+      "kind": "building",
+      "w": 80,
+      "h": 62,
+      "anchor": "bottom-center",
+      "note": "药剂店（瓶）"
+    },
+    {
+      "file": "assets/buildings/building_smithy.png",
+      "kind": "building",
+      "w": 96,
+      "h": 62,
+      "anchor": "bottom-center",
+      "note": "铁匠铺（砧，带烟囱）"
+    },
+    {
+      "file": "assets/buildings/building_market.png",
+      "kind": "building",
+      "w": 112,
+      "h": 78,
+      "anchor": "bottom-center",
+      "note": "中央超市（橱窗版，可建造）"
+    },
+    {
+      "file": "assets/buildings/building_studio_0.png",
+      "kind": "building",
+      "w": 80,
+      "h": 78,
+      "anchor": "bottom-center",
+      "note": "游戏公司（白天，数值见 data/studio.json）"
+    },
+    {
+      "file": "assets/buildings/building_studio_1.png",
+      "kind": "building",
+      "w": 80,
+      "h": 78,
+      "anchor": "bottom-center",
+      "note": "游戏公司（夜晚亮灯帧，6fps 交替）"
+    },
+    {
+      "file": "assets/props/torch_0.png",
+      "kind": "prop",
+      "w": 18,
+      "h": 23,
+      "anchor": "bottom-center",
+      "note": "火把帧0"
+    },
+    {
+      "file": "assets/props/torch_1.png",
+      "kind": "prop",
+      "w": 18,
+      "h": 23,
+      "anchor": "bottom-center",
+      "note": "火把帧1"
+    },
+    {
+      "file": "assets/props/chest_0.png",
+      "kind": "prop",
+      "w": 18,
+      "h": 13,
+      "anchor": "bottom-center",
+      "note": "宝箱关"
+    },
+    {
+      "file": "assets/props/chest_1.png",
+      "kind": "prop",
+      "w": 18,
+      "h": 12,
+      "anchor": "bottom-center",
+      "note": "宝箱开"
+    },
+    {
+      "file": "assets/props/barrel.png",
+      "kind": "prop",
+      "w": 14,
+      "h": 15,
+      "anchor": "bottom-center",
+      "note": "木桶"
+    },
+    {
+      "file": "assets/props/crate.png",
+      "kind": "prop",
+      "w": 14,
+      "h": 14,
+      "anchor": "bottom-center",
+      "note": "木箱"
+    },
+    {
+      "file": "assets/props/lamp.png",
+      "kind": "prop",
+      "w": 14,
+      "h": 38,
+      "anchor": "bottom-center",
+      "note": "路灯"
+    },
+    {
+      "file": "assets/props/pillar.png",
+      "kind": "prop",
+      "w": 16,
+      "h": 34,
+      "anchor": "bottom-center",
+      "note": "石柱"
+    },
+    {
+      "file": "assets/props/stairs.png",
+      "kind": "prop",
+      "w": 34,
+      "h": 22,
+      "anchor": "bottom-center",
+      "note": "台阶"
+    },
+    {
+      "file": "assets/props/signpost.png",
+      "kind": "prop",
+      "w": 18,
+      "h": 26,
+      "anchor": "bottom-center",
+      "note": "路牌"
+    },
+    {
+      "file": "assets/props/bush.png",
+      "kind": "prop",
+      "w": 18,
+      "h": 14,
+      "anchor": "bottom-center",
+      "note": "灌木"
+    },
+    {
+      "file": "assets/props/stall.png",
+      "kind": "prop",
+      "w": 34,
+      "h": 30,
+      "anchor": "bottom-center",
+      "note": "货摊"
+    },
+    {
+      "file": "assets/props/tree_big.png",
+      "kind": "prop",
+      "w": 34,
+      "h": 48,
+      "anchor": "bottom-center",
+      "note": "大树"
+    },
+    {
+      "file": "assets/props/tree_small.png",
+      "kind": "prop",
+      "w": 26,
+      "h": 34,
+      "anchor": "bottom-center",
+      "note": "小树"
+    },
+    {
+      "file": "assets/props/cloud_a.png",
+      "kind": "prop",
+      "w": 30,
+      "h": 12,
+      "anchor": "bottom-center",
+      "note": "云A"
+    },
+    {
+      "file": "assets/props/cloud_b.png",
+      "kind": "prop",
+      "w": 36,
+      "h": 14,
+      "anchor": "bottom-center",
+      "note": "云B"
+    },
+    {
+      "file": "assets/art/city_scene.png",
+      "kind": "prop",
+      "w": 480,
+      "h": 270,
+      "anchor": "bottom-center",
+      "note": "城市演示场景 480×270"
+    },
+    {
+      "file": "assets/art/dungeon_scene.png",
+      "kind": "prop",
+      "w": 480,
+      "h": 270,
+      "anchor": "bottom-center",
+      "note": "地牢演示场景 480×270"
+    },
+    {
+      "file": "assets/tiles/city/grass.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "草地（可平铺）"
+    },
+    {
+      "file": "assets/tiles/city/flower.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "花草地"
+    },
+    {
+      "file": "assets/tiles/city/path.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "土路"
+    },
+    {
+      "file": "assets/tiles/city/street.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "石板街"
+    },
+    {
+      "file": "assets/tiles/city/water_0.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "水面帧0"
+    },
+    {
+      "file": "assets/tiles/city/water_1.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "水面帧1"
+    },
+    {
+      "file": "assets/tiles/city/fence.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 14,
+      "anchor": "top-left",
+      "note": "栅栏 16×14"
+    },
+    {
+      "file": "assets/tiles/dungeon/brick.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "砖墙"
+    },
+    {
+      "file": "assets/tiles/dungeon/brick_moss.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "苔砖"
+    },
+    {
+      "file": "assets/tiles/dungeon/brick_crack.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "裂砖"
+    },
+    {
+      "file": "assets/tiles/dungeon/cave.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "洞窟底"
+    },
+    {
+      "file": "assets/tiles/dungeon/floor.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "地板"
+    },
+    {
+      "file": "assets/tiles/dungeon/floor_crack.png",
+      "kind": "tile",
+      "w": 16,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "裂地板"
+    },
+    {
+      "file": "assets/ui/panel.png",
+      "kind": "ui",
+      "w": 24,
+      "h": 24,
+      "anchor": "top-left",
+      "note": "面板 9-slice 边框6px"
+    },
+    {
+      "file": "assets/ui/btn_normal.png",
+      "kind": "ui",
+      "w": 40,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "按钮常态"
+    },
+    {
+      "file": "assets/ui/btn_hover.png",
+      "kind": "ui",
+      "w": 40,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "按钮悬停"
+    },
+    {
+      "file": "assets/ui/btn_pressed.png",
+      "kind": "ui",
+      "w": 40,
+      "h": 16,
+      "anchor": "top-left",
+      "note": "按钮按下"
+    },
+    {
+      "file": "assets/ui/slot.png",
+      "kind": "ui",
+      "w": 20,
+      "h": 20,
+      "anchor": "top-left",
+      "note": "道具槽"
+    },
+    {
+      "file": "assets/ui/bar_frame.png",
+      "kind": "ui",
+      "w": 48,
+      "h": 10,
+      "anchor": "top-left",
+      "note": "血条外框"
+    },
+    {
+      "file": "assets/ui/bar_fill_hp.png",
+      "kind": "ui",
+      "w": 46,
+      "h": 8,
+      "anchor": "top-left",
+      "note": "血条填充"
+    },
+    {
+      "file": "assets/ui/bar_fill_mp.png",
+      "kind": "ui",
+      "w": 46,
+      "h": 8,
+      "anchor": "top-left",
+      "note": "蓝条填充"
+    },
+    {
+      "file": "assets/ui/coin.png",
+      "kind": "ui",
+      "w": 10,
+      "h": 10,
+      "anchor": "top-left",
+      "note": "金币图标"
+    },
+    {
+      "file": "assets/items/amulet.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/antidote.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/armor_chain.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/armor_leather.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/bat_juice.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/bat_juice_premium.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/bat_wing.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/bone.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/bone_meal.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/bow_short.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/bread.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/cartridge.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/cartridge_deluxe.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/cartridge_master.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/cheese.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/coin_pouch.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/crown.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/crystal.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/crystal_shard.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/dagger.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/gel_pudding.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/gem.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/goblin_ear.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/herb.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/meat.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/ore_copper.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/ore_iron.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/ore_mithril.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/potion_hp.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/potion_hp_big.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/potion_mp.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/relic_coin.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/ring_copper.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/shield_wood.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/slime_gel.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/staff_arcane.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/staff_wood.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/switch_console.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/sword_iron.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/sword_knight.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/sword_rusty.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/vfx/burst_bat_0.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "蝙蝠消散（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_bat_1.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "蝙蝠消散（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_bat_2.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "蝙蝠消散（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_bat_3.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "蝙蝠消散（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_boss_0.png",
+      "kind": "vfx",
+      "w": 56,
+      "h": 56,
+      "anchor": "center",
+      "note": "魔像碎裂（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_boss_1.png",
+      "kind": "vfx",
+      "w": 56,
+      "h": 56,
+      "anchor": "center",
+      "note": "魔像碎裂（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_boss_2.png",
+      "kind": "vfx",
+      "w": 56,
+      "h": 56,
+      "anchor": "center",
+      "note": "魔像碎裂（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_boss_3.png",
+      "kind": "vfx",
+      "w": 56,
+      "h": 56,
+      "anchor": "center",
+      "note": "魔像碎裂（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_boss_4.png",
+      "kind": "vfx",
+      "w": 56,
+      "h": 56,
+      "anchor": "center",
+      "note": "魔像碎裂（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_goblin_0.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "哥布林爆碎（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_goblin_1.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "哥布林爆碎（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_goblin_2.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "哥布林爆碎（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_goblin_3.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "哥布林爆碎（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_skeleton_0.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "骸骨崩碎（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_skeleton_1.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "骸骨崩碎（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_skeleton_2.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "骸骨崩碎（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_skeleton_3.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "骸骨崩碎（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_slime_0.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "史莱姆飞溅（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_slime_1.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "史莱姆飞溅（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_slime_2.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "史莱姆飞溅（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/burst_slime_3.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "史莱姆飞溅（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/deflect_spark_0.png",
+      "kind": "vfx",
+      "w": 24,
+      "h": 24,
+      "anchor": "center",
+      "note": "弹反火花（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/deflect_spark_1.png",
+      "kind": "vfx",
+      "w": 24,
+      "h": 24,
+      "anchor": "center",
+      "note": "弹反火花（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/deflect_spark_2.png",
+      "kind": "vfx",
+      "w": 24,
+      "h": 24,
+      "anchor": "center",
+      "note": "弹反火花（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/deflect_spark_3.png",
+      "kind": "vfx",
+      "w": 24,
+      "h": 24,
+      "anchor": "center",
+      "note": "弹反火花（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/dust_land_0.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 24,
+      "anchor": "center",
+      "note": "落地扬尘（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/dust_land_1.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 24,
+      "anchor": "center",
+      "note": "落地扬尘（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/dust_land_2.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 24,
+      "anchor": "center",
+      "note": "落地扬尘（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/dust_land_3.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 24,
+      "anchor": "center",
+      "note": "落地扬尘（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/dust_run_0.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 12,
+      "anchor": "center",
+      "note": "跑动尘土（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/dust_run_1.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 12,
+      "anchor": "center",
+      "note": "跑动尘土（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/dust_run_2.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 12,
+      "anchor": "center",
+      "note": "跑动尘土（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/impact_burst_0.png",
+      "kind": "vfx",
+      "w": 64,
+      "h": 64,
+      "anchor": "center",
+      "note": "打击帧爆发（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/impact_burst_1.png",
+      "kind": "vfx",
+      "w": 64,
+      "h": 64,
+      "anchor": "center",
+      "note": "打击帧爆发（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/impact_ring_0.png",
+      "kind": "vfx",
+      "w": 40,
+      "h": 40,
+      "anchor": "center",
+      "note": "冲击环（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/impact_ring_1.png",
+      "kind": "vfx",
+      "w": 40,
+      "h": 40,
+      "anchor": "center",
+      "note": "冲击环（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/impact_ring_2.png",
+      "kind": "vfx",
+      "w": 40,
+      "h": 40,
+      "anchor": "center",
+      "note": "冲击环（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/kill_star_0.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "击杀白星（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/kill_star_1.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "击杀白星（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/kill_star_2.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "击杀白星（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/kill_star_3.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "击杀白星（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/loot_sparkle_0.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "掉落闪光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/loot_sparkle_1.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "掉落闪光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/loot_sparkle_2.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "掉落闪光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/loot_sparkle_3.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "掉落闪光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slash_0.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "斩击弧光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slash_1.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "斩击弧光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slash_2.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "斩击弧光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slash_3.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "斩击弧光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slash_heavy_0.png",
+      "kind": "vfx",
+      "w": 56,
+      "h": 56,
+      "anchor": "center",
+      "note": "重斩弧光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slash_heavy_1.png",
+      "kind": "vfx",
+      "w": 56,
+      "h": 56,
+      "anchor": "center",
+      "note": "重斩弧光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slash_heavy_2.png",
+      "kind": "vfx",
+      "w": 56,
+      "h": 56,
+      "anchor": "center",
+      "note": "重斩弧光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slash_heavy_3.png",
+      "kind": "vfx",
+      "w": 56,
+      "h": 56,
+      "anchor": "center",
+      "note": "重斩弧光（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slowmo_lines_0.png",
+      "kind": "vfx",
+      "w": 480,
+      "h": 270,
+      "anchor": "center",
+      "note": "慢动作速度线（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/slowmo_lines_1.png",
+      "kind": "vfx",
+      "w": 480,
+      "h": 270,
+      "anchor": "center",
+      "note": "慢动作速度线（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/spark_crit_0.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "暴击爆发（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/spark_crit_1.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "暴击爆发（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/spark_crit_2.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "暴击爆发（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/spark_crit_3.png",
+      "kind": "vfx",
+      "w": 32,
+      "h": 32,
+      "anchor": "center",
+      "note": "暴击爆发（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/spark_hit_0.png",
+      "kind": "vfx",
+      "w": 24,
+      "h": 24,
+      "anchor": "center",
+      "note": "命中火花（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/spark_hit_1.png",
+      "kind": "vfx",
+      "w": 24,
+      "h": 24,
+      "anchor": "center",
+      "note": "命中火花（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/spark_hit_2.png",
+      "kind": "vfx",
+      "w": 24,
+      "h": 24,
+      "anchor": "center",
+      "note": "命中火花（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/spark_hit_3.png",
+      "kind": "vfx",
+      "w": 24,
+      "h": 24,
+      "anchor": "center",
+      "note": "命中火花（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_burst_0.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星辉爆裂（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_burst_1.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星辉爆裂（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_burst_2.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星辉爆裂（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_burst_3.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星辉爆裂（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_detonate_0.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星痕引爆（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_detonate_1.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星痕引爆（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_detonate_2.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星痕引爆（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_detonate_3.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星痕引爆（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_mark_0.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "星痕标记（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_mark_1.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "星痕标记（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_shot_0.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "星辉弹体（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_shot_1.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "星辉弹体（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_shot_2.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "星辉弹体（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/star_shot_3.png",
+      "kind": "vfx",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": "星辉弹体（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/witch_ring_0.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星辉时刻环（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/witch_ring_1.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星辉时刻环（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/vfx/witch_ring_2.png",
+      "kind": "vfx",
+      "w": 48,
+      "h": 48,
+      "anchor": "center",
+      "note": "星辉时刻环（播放参数见 data/vfx.json）"
+    },
+    {
+      "file": "assets/props/factory/bone_grinder_0.png",
+      "kind": "factory",
+      "w": 36,
+      "h": 44,
+      "anchor": "bottom-center",
+      "note": "骨粉研磨机（数值见 data/factory.json）"
+    },
+    {
+      "file": "assets/props/factory/bone_grinder_1.png",
+      "kind": "factory",
+      "w": 36,
+      "h": 44,
+      "anchor": "bottom-center",
+      "note": "骨粉研磨机（数值见 data/factory.json）"
+    },
+    {
+      "file": "assets/props/factory/crystal_cutter_0.png",
+      "kind": "factory",
+      "w": 40,
+      "h": 40,
+      "anchor": "bottom-center",
+      "note": "水晶切割台（数值见 data/factory.json）"
+    },
+    {
+      "file": "assets/props/factory/crystal_cutter_1.png",
+      "kind": "factory",
+      "w": 40,
+      "h": 40,
+      "anchor": "bottom-center",
+      "note": "水晶切割台（数值见 data/factory.json）"
+    },
+    {
+      "file": "assets/props/factory/gel_mixer_0.png",
+      "kind": "factory",
+      "w": 40,
+      "h": 48,
+      "anchor": "bottom-center",
+      "note": "凝胶搅拌机（数值见 data/factory.json）"
+    },
+    {
+      "file": "assets/props/factory/gel_mixer_1.png",
+      "kind": "factory",
+      "w": 40,
+      "h": 48,
+      "anchor": "bottom-center",
+      "note": "凝胶搅拌机（数值见 data/factory.json）"
+    },
+    {
+      "file": "assets/props/factory/juicer_bat_0.png",
+      "kind": "factory",
+      "w": 48,
+      "h": 56,
+      "anchor": "bottom-center",
+      "note": "蝙蝠果汁机（数值见 data/factory.json）"
+    },
+    {
+      "file": "assets/props/factory/juicer_bat_1.png",
+      "kind": "factory",
+      "w": 48,
+      "h": 56,
+      "anchor": "bottom-center",
+      "note": "蝙蝠果汁机（数值见 data/factory.json）"
+    },
+    {
+      "file": "assets/props/store/counter_register.png",
+      "kind": "prop",
+      "w": 32,
+      "h": 24,
+      "anchor": "bottom-center",
+      "note": "收银台"
+    },
+    {
+      "file": "assets/props/store/shelf_goods.png",
+      "kind": "prop",
+      "w": 24,
+      "h": 40,
+      "anchor": "bottom-center",
+      "note": "货架"
+    },
+    {
+      "file": "assets/props/store/stand_sale.png",
+      "kind": "prop",
+      "w": 24,
+      "h": 18,
+      "anchor": "bottom-center",
+      "note": "促销台"
+    },
+    {
+      "file": "assets/art/hd2d_dungeon.png",
+      "kind": "extra",
+      "w": 480,
+      "h": 270,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/art/hd2d_town.png",
+      "kind": "extra",
+      "w": 480,
+      "h": 270,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/art/shaft_scene.png",
+      "kind": "extra",
+      "w": 480,
+      "h": 270,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/art/sky_dawn.png",
+      "kind": "extra",
+      "w": 480,
+      "h": 170,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/art/sky_night.png",
+      "kind": "extra",
+      "w": 480,
+      "h": 170,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/art/sky_noon.png",
+      "kind": "extra",
+      "w": 480,
+      "h": 170,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/art/title_keyart.png",
+      "kind": "extra",
+      "w": 2496,
+      "h": 1554,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/art/weather_rain.png",
+      "kind": "extra",
+      "w": 480,
+      "h": 270,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/art/weather_snow.png",
+      "kind": "extra",
+      "w": 480,
+      "h": 270,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/items/slot_common.png",
+      "kind": "extra",
+      "w": 20,
+      "h": 20,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/items/slot_epic.png",
+      "kind": "extra",
+      "w": 20,
+      "h": 20,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/items/slot_legendary.png",
+      "kind": "extra",
+      "w": 20,
+      "h": 20,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/items/slot_rare.png",
+      "kind": "extra",
+      "w": 20,
+      "h": 20,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/items/slot_uncommon.png",
+      "kind": "extra",
+      "w": 20,
+      "h": 20,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/props/birds_0.png",
+      "kind": "extra",
+      "w": 14,
+      "h": 5,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/props/birds_1.png",
+      "kind": "extra",
+      "w": 14,
+      "h": 5,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/props/birds_2.png",
+      "kind": "extra",
+      "w": 14,
+      "h": 5,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/props/hole_grate.png",
+      "kind": "extra",
+      "w": 30,
+      "h": 40,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/props/hole_mine.png",
+      "kind": "extra",
+      "w": 30,
+      "h": 40,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/props/hole_mouth.png",
+      "kind": "extra",
+      "w": 30,
+      "h": 40,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/props/hole_sign.png",
+      "kind": "extra",
+      "w": 12,
+      "h": 15,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/props/hole_stone.png",
+      "kind": "extra",
+      "w": 30,
+      "h": 40,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    },
+    {
+      "file": "assets/props/lightray.png",
+      "kind": "extra",
+      "w": 24,
+      "h": 64,
+      "anchor": "center",
+      "note": "（非美术管线产物，参数以实际文件为准）"
+    }
+  ]
+}
