@@ -7,8 +7,10 @@
   <title>我的地下城 · 像素冒险经营</title>
   <link rel="stylesheet" href="pixel-font.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="mature-style.css">
+  <link rel="stylesheet" href="hunter-style.css">
 </head>
-<body>
+<body class="mature-visual">
   <div class="background-stars" aria-hidden="true"></div>
   <div id="app" class="app-shell">
     <header class="site-header">
@@ -16,12 +18,14 @@
         <div class="brand-mark" aria-hidden="true"><span>MD</span></div>
         <div>
           <h1>我的地下城</h1>
-          <p>MY DUNGEON <span>·</span> 像素冒险经营</p>
+          <p>MY DUNGEON <span>·</span> 猎人公会 · 星落镇支部</p>
         </div>
       </div>
       <div class="header-actions">
         <div class="coin-purse" title="当前金币"><span class="coin-icon">◆</span><strong id="goldText">60</strong><small>金币</small></div>
         <button id="soundBtn" class="utility-button" type="button">音效/配乐：开</button>
+        <button id="theaterBtn" class="utility-button" type="button">沉浸模式</button>
+        <button id="styleBtn" class="utility-button" type="button" aria-pressed="true">画风：冷峻</button>
         <button id="helpBtn" class="utility-button" type="button">冒险手册</button>
         <button id="pauseBtn" class="utility-button" type="button">暂停</button>
       </div>
@@ -69,11 +73,14 @@
     <footer class="controls-bar">
       <span class="controls-title">操作方式</span>
       <span><kbd>A</kbd><kbd>D</kbd> 移动</span>
-      <span><kbd>W</kbd><kbd>S</kbd> 前后走位（城镇 / 地牢都有纵深）</span>
-      <span><kbd>空格</kbd> 跳跃</span>
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 地牢八方向 / 城镇前后走位</span>
+      <span><kbd>空格</kbd> 跳跃（城镇）</span>
       <span><kbd>J</kbd> 攻击</span>
       <span><kbd>S</kbd>+<kbd>J</kbd> 上挑 · 空中下劈</span>
       <span><kbd>Shift</kbd> 闪避翻滚</span>
+      <span><kbd>Q</kbd> 守式（减伤 / 完美守式）</span>
+      <span><kbd>R</kbd> 究极解放（FOCUS 满百）</span>
+      <span><kbd>B</kbd> 沉浸模式</span>
       <span><kbd>K</kbd> 技能</span>
       <span><kbd>E</kbd> 互动</span>
       <span><kbd>F</kbd> 工坊</span>
@@ -91,12 +98,21 @@
   <!-- 剧情模块（story.js）与右侧对话小剧场台词库（chat.js）：必须在 game.js 之前加载 -->
   <script src="story.js"></script>
   <script src="chat.js"></script>
+  <!-- 全对话配音：映射表 + 播放引擎（必须在 story.js / chat.js 之后、game.js 之前） -->
+  <script src="voice-map.js"></script>
+  <script src="voice.js"></script>
   <script src="game.js"></script>
+  <!-- 45° 斜俯视房间制地下城（元气骑士方向）：通过 MDIsoBridge 接管地牢，城镇/经济不变 -->
+  <script src="iso-dungeon.js"></script>
   <script src="music.js"></script>
   <!-- 扩展模块（不修改 game.js）：制造厂 / 进货 / 店员；地洞与跳洞进场动画 -->
   <script src="economy.js"></script>
   <script src="transit.js"></script>
   <!-- HD-2D 氛围层（hd2d.js）：移轴景深/泛光/调色/雾/粒子；V 键或右上按钮开关 -->
   <script src="hd2d.js"></script>
+  <!-- 猎人公会大气层（hunter-grade.js）：调色/体积雾/火星/光柱，挂在 HD-2D 之后 -->
+  <script src="hunter-grade.js"></script>
+  <script src="mature-style.js"></script>
+  <script src="hunter-style.js"></script>
 </body>
 </html>
