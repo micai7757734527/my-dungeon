@@ -25,7 +25,7 @@
   // ==================================================================
   const SAVE_KEY = "my-dungeon-economy-v1";
   const PX = 2;                          // 游戏缓冲 480×270 → 显示画布 960×540
-  const GROUND_Y = 460;                  // 地下城地面（世界坐标）
+  const GROUND_Y = 920;                  // 地下城地面（世界坐标，同步 game.js ROOM_GROUND=920；关卡轮换后房间加高）
   const ROOM_SLOTS = [250, 1330];        // 每个区域的两个建造位（世界坐标 x）
   const ROOM_NAMES = ["蝙蝠洞窟", "骸骨回廊", "晶簇洞窟"];
   const SHOP_TIER_SLOTS = [0, 4, 6, 8];  // 同 game.js SHOP_TIERS[*].slots
@@ -306,6 +306,90 @@
     return entry;
   }
   const machineFrames = id => [loadImage(`assets/props/factory/${id}_0.png`), loadImage(`assets/props/factory/${id}_1.png`)];
+
+  // ==================================================================
+  // 场景化贴图：把外部像素图压进当前场景的色温里
+  // 机器/店员原本是直接画在最上层的，拿不到 HD-2D 的调色与雾，
+  // 纯黑描边 + 高饱和色会像“贴纸”。这里一次性烘焙：
+  //   降对比/降饱和 → 冷色环境光 → 底部环境遮蔽
+  // 再在脚下补一层接地阴影，避免悬空。
+  // ==================================================================
+  const styledCache = new Map();
+  function styledFrame(entry, mode = "dungeon") {
+    if (!entry || !entry.done || !entry.img?.naturalWidth) return null;
+    const key = entry.img.src + "|" + mode;
+    const hit = styledCache.get(key);
+    if (hit && hit.source === entry.img) return hit;
+    const w = entry.img.naturalWidth, h = entry.img.naturalHeight;
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const g = cv.getContext("2d");
+    if (!g) return null;
+    g.imageSmoothingEnabled = false;
+    // 压掉纯黑描边：contrast 以 0.5 为轴，0.78 会把 #000 抬到约 #1c1c1c
+    if ("filter" in g) g.filter = "contrast(0.78) saturate(0.78) brightness(1.04)";
+    g.drawImage(entry.img, 0, 0);
+    g.filter = "none";
+    // 再把“最黑的那层”整体抬成场景暗部色：黑描边 → 冷蓝/暖褐，不再像贴纸边
+    const dark = document.createElement("canvas");
+    dark.width = w; dark.height = h;
+    const dg = dark.getContext("2d");
+    if (dg) {
+      dg.imageSmoothingEnabled = false;
+      dg.drawImage(entry.img, 0, 0);
+      dg.globalCompositeOperation = "source-in";
+      dg.fillStyle = mode === "dungeon" ? "#1b2434" : "#2b2119";
+      dg.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = "lighten";
+      g.drawImage(dark, 0, 0);
+    }
+    g.globalCompositeOperation = "source-atop";
+    // 环境色：地牢偏冷蓝，城镇/室内偏暖
+    g.fillStyle = mode === "dungeon" ? "rgba(58,76,116,0.12)" : "rgba(255,186,112,0.08)";
+    g.fillRect(0, 0, w, h);
+    // 底部压暗，假装有一点点环境遮蔽
+    const shade = g.createLinearGradient(0, h * 0.58, 0, h);
+    shade.addColorStop(0, "rgba(4,7,15,0)");
+    shade.addColorStop(1, "rgba(4,7,15,0.26)");
+    g.fillStyle = shade;
+    g.fillRect(0, h * 0.58, w, h * 0.42);
+    g.globalCompositeOperation = "source-over";
+    styledCache.set(key, { source: entry.img, canvas: cv, silhouette: dark });
+    return styledCache.get(key);
+  }
+
+  // 正面像素图在侧视场景里容易“贴”：往右挤出一条暗侧面，再补落地影
+  function drawStyledProp(ctx, styled, dx, dy, w, h, depth = 4) {
+    if (!ctx || !styled) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (styled.silhouette) {
+      ctx.globalAlpha = 0.42;
+      ctx.drawImage(styled.silhouette, Math.round(dx + depth), Math.round(dy + 1));
+      ctx.globalAlpha = 0.16;
+      ctx.drawImage(styled.silhouette, Math.round(dx + depth + 3), Math.round(dy + 3));
+      ctx.globalAlpha = 1;
+    }
+    ctx.drawImage(styled.canvas, dx, dy, w, h);
+    ctx.restore();
+  }
+
+  function drawContactShadow(ctx, cx, baseY, w, strength = 0.5) {
+    if (!ctx) return;
+    ctx.save();
+    ctx.translate(cx, baseY + 1);
+    ctx.scale(1, 0.24);
+    const r = Math.max(8, w * 0.66);
+    const grad = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r);
+    grad.addColorStop(0, `rgba(3,5,12,${strength})`);
+    grad.addColorStop(0.55, `rgba(3,5,12,${strength * 0.4})`);
+    grad.addColorStop(1, "rgba(3,5,12,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // ==================================================================
   // 接入与主循环
@@ -1014,6 +1098,7 @@
   // 叠加绘制（缓冲坐标 480×270，再整体放大 2 倍到显示画布）
   // ==================================================================
   const camera = () => Math.round(game.cameraX / PX);
+  const cameraY = () => Math.round((game.cameraY || 0) / PX);   // 地牢纵向镜头（城镇/室内恒为 0）
   function text(str, x, y, color, size = 12, align = "left", shadow = null) {
     sctx.font = `${size}px "FusionPixel12", "ArkPixel10", monospace`;
     sctx.textBaseline = "top";
@@ -1049,7 +1134,7 @@
     sctx.globalAlpha = 1;
     sctx.globalCompositeOperation = "source-over";
     if (inTown) drawClerks(cam);
-    if (inDungeon) { drawMachines(cam); drawAbsorbs(cam); }
+    if (inDungeon) { const camY = cameraY(); drawMachineUI(cam, camY); drawAbsorbs(cam, camY); }
     for (const fn of drawFns) fn(cam);
     sctx.restore();
     for (const fn of screenFns) fn();
@@ -1062,10 +1147,46 @@
       const bx = Math.round((CLERK_X0 + i * CLERK_DX) / PX) - cam;
       if (bx < -24 || bx > 500) return;
       const bob = Math.floor(nowSec * 2 + i) % 2;
-      sctx.drawImage(entry.img, bx - 10, 225 - 28 - bob);
+      const styled = styledFrame(entry, "town");
+      if (!styled) return;
+      drawContactShadow(sctx, bx, 225 - bob, 14, 0.42);
+      drawStyledProp(sctx, styled, bx - 10, 225 - 28 - bob, 20, 28, 2);
     });
   }
-  function drawMachines(cam) {
+  // 装置本体交给 game.js 的世界层绘制：这样能吃到 HD-2D 调色/雾/景深，
+  // 也能和角色按纵深排序，而不是永远盖在角色和 HUD 上面。
+  function machineWorldActors(ctx) {
+    if (!ctx || !game?.dungeon) return [];
+    const idx = game.dungeon.room;
+    if (idx > 2) return [];
+    const rs = state.rooms[idx];
+    if (!rs) return [];
+    const actors = [];
+    for (let s = 0; s < 2; s++) {
+      const m = rs.slots[s];
+      if (!m) continue;
+      const def = MACHINE_BY_ID[m.def];
+      if (!def) continue;
+      const frame = machineFrames(def.id)[Math.floor((game.time || 0) * 6) % 2];
+      if (!frame.done) continue;
+      const styled = styledFrame(frame, "dungeon");
+      if (!styled) continue;
+      const bx = ROOM_SLOTS[s] / PX;              // 世界缓冲坐标；外层已平移镜头
+      const top = GROUND_Y / PX - def.h;
+      actors.push({
+        z: -4,   // 装置贴墙摆放：同站位时让角色盖在机器前面
+        draw: () => {
+          drawContactShadow(ctx, bx, GROUND_Y / PX, def.w * 0.9, 0.62);
+          drawStyledProp(ctx, styled, bx - def.w / 2, top, def.w, def.h, 4);
+        }
+      });
+    }
+    return actors;
+  }
+
+  // 屏幕层只保留“建造位木牌 / 投料条 / 库存 / F 提示”这些 UI，
+  // 不再把整张机器贴图盖在玩家和 HUD 上。
+  function drawMachineUI(cam, camY = 0) {
     const idx = game.dungeon.room;
     if (idx > 2) return;
     const rs = state.rooms[idx];
@@ -1075,20 +1196,17 @@
       if (bx < -60 || bx > 540) continue;
       const m = rs?.slots[s];
       if (!m) {
-        if (state.unlocked[idx]) {           // 空建造位：立一块小木牌
+        if (state.unlocked[idx]) {           // 空建造位：立一块小木牌（锚定世界地面，随镜头 Y 平移）
+          const groundBuf = GROUND_Y / PX - camY;
           sctx.fillStyle = "#5e3c22";
-          sctx.fillRect(bx - 1, 218, 2, 12);
-          plate(bx - 17, 207, 34, 13);
-          text("建造位", bx, 208, C.uiMuted, 12, "center");
+          sctx.fillRect(bx - 1, groundBuf - 12, 2, 12);
+          plate(bx - 17, groundBuf - 23, 34, 13);
+          text("建造位", bx, groundBuf - 22, C.uiMuted, 12, "center");
         }
         continue;
       }
       const def = MACHINE_BY_ID[m.def];
-      const frames = machineFrames(def.id);
-      const frame = frames[Math.floor(nowSec * 6) % 2];
-      const top = GROUND_Y / PX - def.h;
-      if (frame.done) sctx.drawImage(frame.img, bx - def.w / 2, top);
-      else { sctx.fillStyle = "#4a2f6a"; sctx.fillRect(bx - def.w / 2, top, def.w, def.h); }
+      const top = GROUND_Y / PX - def.h - camY;
       if (m.level > 1) text("★".repeat(m.level - 1), bx + def.w / 2 - 2, top - 12, C.gold, 12, "right", "rgba(0,0,0,0.6)");
       if (def.feed) {
         sctx.fillStyle = "rgba(0,0,0,0.65)";
@@ -1108,12 +1226,12 @@
       }
     }
   }
-  function drawAbsorbs(cam) {
+  function drawAbsorbs(cam, camY = 0) {
     for (const a of absorbs) {
       const p = clamp(a.t / 0.45, 0, 1);
       const e = p * p * (3 - 2 * p);
       const x = a.sx + (a.tx - a.sx) * e - cam;
-      const y = a.sy + (a.ty - a.sy) * e - Math.sin(p * Math.PI) * 14;
+      const y = a.sy + (a.ty - a.sy) * e - Math.sin(p * Math.PI) * 14 - camY;
       for (let k = 3; k >= 1; k--) {
         sctx.globalAlpha = 0.25 * (4 - k) / 3;
         sctx.fillStyle = C.juice;
@@ -1130,9 +1248,10 @@
       sctx.globalAlpha = 1 - p;
       sctx.fillStyle = C.rare;
       const r = 2 + p * 6;
-      sctx.fillRect(Math.round(s.x - cam - r), Math.round(s.y), 2, 2);
-      sctx.fillRect(Math.round(s.x - cam + r), Math.round(s.y), 2, 2);
-      sctx.fillRect(Math.round(s.x - cam), Math.round(s.y - r), 2, 2);
+      const sy = Math.round(s.y - camY);
+      sctx.fillRect(Math.round(s.x - cam - r), sy, 2, 2);
+      sctx.fillRect(Math.round(s.x - cam + r), sy, 2, 2);
+      sctx.fillRect(Math.round(s.x - cam), sy - r, 2, 2);
       sctx.globalAlpha = 1;
     }
   }
@@ -1156,6 +1275,7 @@
     closeModal,
     setInternalDispatch: value => { internalDispatch = !!value; },
     camera, text, plate, msg, sound, unlockAudio, loadImage,
+    worldActors: machineWorldActors,   // 装置本体：交给 game.js 世界层，按纵深排序后再过 HD-2D
     markDirty
   };
 
