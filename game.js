@@ -13205,7 +13205,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (game.mode === "ending") return;
     if (!game.legend) game.legend = { year: GUARD_END_YEAR, cycle: 1, completed: false, introShown: true };
     const total = ENDING_CREDITS.reduce((sum, line) => sum + line.size + line.gap, 0);
-    game.ending = { phase: "credits", t: 0, creditsDuration: (total + BH + 40) / 16, nextPage: 7 };
+    const cardDuration = 3.8;
+    game.ending = { phase: "credits", t: 0, creditsDuration: (total + BH + 40) / 16 + cardDuration, nextPage: 4.2, cardDuration };
     game.mode = "ending";
     game.panelOpen = false;
     game.paused = false;
@@ -13275,7 +13276,21 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         rect(x, y, 1, 1, `rgba(255,214,150,${0.05 + (i % 3) * 0.02})`);
       }
       lightPool(240, 120, 150, "#c9963a", 0.045);
-      let y = BH + 14 - t * 16;
+      const cardDuration = e.cardDuration || 3.8;
+      const cardIn = clamp(t / 0.9, 0, 1);
+      const cardOut = clamp((cardDuration - t) / 0.6, 0, 1);
+      const cardAlpha = Math.min(cardIn, cardOut);
+      if (cardAlpha > 0.01) {
+        lightPool(240, 126, 96, "#c9963a", 0.08 * cardAlpha);
+        ctx.globalAlpha = cardAlpha;
+        text("三 百 年 之 约", 240, 112, "#ffe9a8", 26, "center", "#000000");
+        rect(180, 124, 120, 1, "rgba(201,150,58,0.7)");
+        text("星落镇守护纪", 240, 140, "#c2ad86", 11, "center", "#000000");
+        text(`第 ${game.legend.cycle} 轮回 · 第 ${GUARD_END_YEAR} 年`, 240, 157, "#8f7c5c", 8, "center");
+        ctx.globalAlpha = 1;
+      }
+      const scrollT = Math.max(0, t - cardDuration);
+      let y = BH + 14 - scrollT * 16;
       for (const line of ENDING_CREDITS) {
         const alpha = clamp(Math.min((y - 12) / 26, (BH - 22 - y) / 34), 0, 1);
         if (alpha > 0.01 && y > -line.size - 10 && y < BH + line.size + 10) {
@@ -13295,8 +13310,9 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       bottomFade.addColorStop(1, "rgba(5,4,9,1)");
       ctx.fillStyle = bottomFade;
       ctx.fillRect(0, BH - 46, BW, 46);
+      drawEndingGrain();
       drawEndingBars();
-      text("Enter 跳过", 240, BH - 14, "#6f6048", 8, "center");
+      if (t > cardDuration) text("Enter 跳过", 240, BH - 16, "#6f6048", 8, "center");
       if (t < 1.2) {
         ctx.fillStyle = `rgba(5,4,9,${1 - t / 1.2})`;
         ctx.fillRect(0, 0, BW, BH);
@@ -13353,6 +13369,13 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       ctx.fill();
     }
     ctx.restore();
+    // 光束里缓慢漂浮的尘埃
+    for (let i = 0; i < 10; i++) {
+      const p = (t * 0.08 + i * 0.13) % 1;
+      const dx = 300 + Math.sin(i * 2.3 + t * 0.4) * 26 + p * 40;
+      const dy = 184 - p * 74;
+      rect(dx, dy, 1, 1, `rgba(255,235,190,${0.05 + (1 - p) * 0.06})`);
+    }
     // 缓慢飘动的云带
     for (let i = 0; i < 3; i++) {
       const cx = ((i * 150 + t * (3 + i)) % (BW + 120)) - 60;
@@ -13521,6 +13544,22 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       text(`第 ${game.legend.cycle} 轮回 · 守护仍在继续`, 240, 148, "#8f7c5c", 9, "center");
       text("—— 献给每一个愿意留下的人 ——", 240, 162, "#8f7c5c", 8, "center");
       text("按 Enter 回到标题", 240, 178, "#ffd75a", 9, "center");
+      // 木牌上扫过一道光
+      const sweep = clamp((t - 13.4) / 1.8, 0, 1);
+      if (sweep > 0 && sweep < 1) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(112, 74, 256, 118);
+        ctx.clip();
+        const sx = 100 + sweep * 300;
+        const shine = ctx.createLinearGradient(sx - 50, 0, sx + 50, 0);
+        shine.addColorStop(0, "rgba(255,240,200,0)");
+        shine.addColorStop(0.5, "rgba(255,240,200,0.22)");
+        shine.addColorStop(1, "rgba(255,240,200,0)");
+        ctx.fillStyle = shine;
+        ctx.fillRect(100, 70, 300, 130);
+        ctx.restore();
+      }
       ctx.globalAlpha = 1;
       for (let i = 0; i < 18; i++) {
         const p = (t * 0.12 + i * 0.11) % 1;
@@ -13529,16 +13568,22 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         rect(px, py, 1, 1, `rgba(255,220,150,${(1 - p) * a * 0.35})`);
       }
     }
-    // 暗角
-    const vignette = ctx.createRadialGradient(240, 130, 80, 240, 130, 260);
+    // 暗角：开头收紧，随天亮慢慢打开
+    const focus = 1 - clamp((t - 1) / 7, 0, 1);
+    const vignette = ctx.createRadialGradient(240, 130, 80 + focus * 26, 240, 130, 250 - focus * 16);
     vignette.addColorStop(0, "rgba(0,0,0,0)");
-    vignette.addColorStop(1, "rgba(0,0,0,0.36)");
+    vignette.addColorStop(1, `rgba(0,0,0,${0.3 + focus * 0.2})`);
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, BW, BH);
+    if (t < 0.7) {
+      ctx.fillStyle = `rgba(255,228,180,${(1 - t / 0.7) * 0.35})`;
+      ctx.fillRect(0, 0, BW, BH);
+    }
     if (t < 1.4) {
       ctx.fillStyle = `rgba(5,4,9,${1 - t / 1.4})`;
       ctx.fillRect(0, 0, BW, BH);
     }
+    drawEndingGrain();
     drawEndingBars();
   }
 
@@ -13597,6 +13642,15 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       rect(x + 4, baseY - 13, 1, 3, "rgba(255,210,130,0.5)");
     }
     rect(x + 1, baseY - 19, 1, 1, "rgba(255,210,140,0.55)");
+  }
+
+  function drawEndingGrain() {
+    for (let i = 0; i < 90; i++) {
+      const gx = (Math.random() * BW) | 0;
+      const gy = (Math.random() * BH) | 0;
+      rect(gx, gy, 1, 1, Math.random() > 0.5 ? "rgba(255,240,220,0.035)" : "rgba(0,0,0,0.055)");
+    }
+    for (let y = 1; y < BH; y += 4) rect(0, y, BW, 1, "rgba(0,0,0,0.022)");
   }
 
   function drawEndingBars() {
