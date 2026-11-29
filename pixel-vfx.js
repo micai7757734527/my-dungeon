@@ -312,12 +312,15 @@
     }
   }
 
+  // 护眼：lighter 加法泛光全局亮度（命中火花 / 斩击弧光 / 冲击波等）
+  const GLOW_SCALE = 0.75;
+
   function drawFrame(ctx, def, img, bx, by, mirror, scale = 1, alpha = 1) {
     if (!img || !img.complete || !img.naturalWidth) return;
     const w = Math.max(1, Math.round(img.width * 0.5 * scale));
     const h = Math.max(1, Math.round(img.height * 0.5 * scale));
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = alpha * (def.blend === "lighter" ? GLOW_SCALE : 1);
     ctx.globalCompositeOperation = def.blend === "lighter" ? "lighter" : "source-over";
     if (mirror) {
       ctx.translate(bx, by);
