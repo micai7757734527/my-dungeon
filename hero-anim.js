@@ -51,7 +51,7 @@
   // legs = [大腿绝对角, 小腿绝对角]；hipY = 髋部高度；tilt = 躯干前倾（像素，正=前倾）。
   const P = (o) => Object.assign({
     near: [0, 9], far: [-1, 9], blade: null,
-    legN: [0, 0], legF: [0, 0], hipY: 21, tilt: 0,
+    legN: [0, 0], legF: [0, 0], hipY: 19.6, tilt: 0,
     headX: 0, headY: 0, oy: 0, bendN: 0, bendF: 0, rot: 0, weapon: true
   }, o);
 
@@ -95,7 +95,7 @@
     "punchLow", "punchUp", "kick", "spin", "rise", "air", "aim", "palm", "brace", "fan", "slamHold", "slide"]);
   const WIND_POSES = new Set(["swingWind", "heavyWind", "thrustWind", "punchWind", "iai", "cast", "castUp", "reload", "guard", "howl"]);
 
-  const REST_BLADE = { sword: 84, greatsword: 86, katana: 86, staff: -90, pistol: 0, dual: 0, cannon: 0, orb: -90, gauntlet: 0, hammer: 80 };
+  const REST_BLADE = { sword: 84, greatsword: 86, katana: 86, staff: -90, pistol: 0, dual: 0, cannon: 0, orb: -90, gauntlet: 0, hammer: -30 };
 
   function rigOf(name) { return Object.assign({}, POSE_RIG[name] || POSE_RIG.idle); }
 
@@ -115,7 +115,7 @@
   // ---------------------------------------------------------------- 关键帧采样
   function sampleRig(clip, u) {
     const kfs = clip.kfs;
-    if (kfs.length === 1) return kfs[0].rig;
+    if (kfs.length === 1) return Object.assign({}, kfs[0].rig, { pose: normKeyName(kfs[0].name) });
     u = clamp(u, 0, 1);
     let i = 0;
     while (i < kfs.length - 2 && u > kfs[i + 1].u) i++;
@@ -137,7 +137,8 @@
       bendN: lerp(ra.bendN, rb.bendN, t),
       bendF: lerp(ra.bendF, rb.bendF, t),
       rot: lerp(ra.rot, rb.rot, t),
-      weapon: t < 0.5 ? ra.weapon : rb.weapon
+      weapon: t < 0.5 ? ra.weapon : rb.weapon,
+      pose: normKeyName(t < 0.5 ? a.name : b.name)
     };
   }
 
@@ -236,7 +237,7 @@
         const swing = Math.sin(ph);
         r.tilt = 2.2;
         r.oy = -Math.round(Math.abs(swing) * 1.2);
-        r.hipY = 21;
+        r.hipY = 19.6;
         r.legN = [30 * swing, 30 * swing * 0.35 + 8];
         r.legF = [-30 * swing, -30 * swing * 0.35 - 4];
         r.near = [3 - 4 * swing, 8 - Math.abs(swing)];
@@ -257,7 +258,7 @@
         r.oy = 0;
       } else if (id === "land") {
         const k = Math.sin(u * Math.PI);
-        r.hipY = 21 + 3 * k;
+        r.hipY = 19.6 + 3 * k;
         r.legN = [18 * k, -14 * k];
         r.legF = [-14 * k, -10 * k];
         r.tilt = 2 * k;
@@ -335,6 +336,36 @@
     api.rect(5 + sway, 19, 4, 8, pal.a); api.rect(11 + sway, 19, 4, 8, pal.a);
     api.rect(5 + sway, 19, 4, 1, pal.A); api.rect(11 + sway, 19, 4, 1, pal.A);
   }
+  // 猎装层：胸前斜挎带 + 腰带 + 侧挂小包（与手绘模型同一套像素位置）
+  function drawHunterKit(pal, tilt) {
+    const leather = pal.l || "#8a5a34";
+    const leatherHi = pal.L || "#b07a4a";
+    const buckle = pal.G || "#f0c75a";
+    api.pline(13 + Math.round(tilt * 0.6), 12, 7, 19, 1, leather);
+    api.rect(9, 15, 1, 1, buckle);
+    api.rect(5, 19, 10, 2, leather);
+    api.rect(5, 19, 10, 1, leatherHi);
+    api.rect(9, 19, 2, 2, buckle);
+    api.rect(10, 19, 1, 1, "#fff2b8");
+    api.rect(3, 18, 3, 4, leather);
+    api.rect(3, 18, 3, 1, leatherHi);
+    api.rect(4, 20, 1, 1, buckle);
+  }
+  // 圆盾：挂在大腿外侧，守护架势举到胸前
+  function drawShield(pal, raised) {
+    if (raised) {
+      api.rect(10, 11, 8, 10, pal.l);
+      api.rect(11, 12, 6, 8, pal.M);
+      api.rect(11, 12, 6, 1, "#ffffff");
+      api.rect(13, 14, 2, 4, pal.X);
+      api.rect(12, 16, 4, 1, pal.X);
+      api.rect(13, 15, 2, 2, pal.G);
+    } else {
+      api.rect(15, 21, 4, 5, pal.l);
+      api.rect(16, 22, 2, 3, pal.M);
+      api.rect(16, 22, 2, 1, pal.X);
+    }
+  }
 
   function drawLeg(rig, pal, near) {
     // 与旧手绘精灵对位：远腿在 x7、近腿在 x13，腿宽 4，中间留 2px 缝
@@ -377,7 +408,7 @@
     const fore = look.sleeve === "short" ? (isFar ? pal.s : pal.S) : upper;
     api.pline(shoulder[0], shoulder[1], ex, ey, 2, upper);
     api.pline(ex, ey, hx, hy, 2, fore);
-    if (look.pauldron) api.rect(shoulder[0] - 1, shoulder[1] - 1, 3, 2, isFar ? pal.m : pal.M);
+    if (look.pauldron !== false) api.rect(shoulder[0] - 1, shoulder[1] - 1, 3, 2, isFar ? pal.m : pal.M);
     let handColor = isFar ? pal.s : pal.S;
     if (look.hand === "wrap") handColor = pal.W;
     else if (look.weapon === "gauntlet") handColor = isFar ? pal.m : pal.M;
@@ -425,8 +456,8 @@
     return REST_BLADE[w] === undefined ? 70 : REST_BLADE[w];
   }
 
-  // 腿关节：大腿 3.4 + 小腿 3.4（髋 21 → 踝 27.8，靴底正好落在 y=30，与旧精灵比例一致）
-  const THIGH = 3.4, SHIN = 3.4;
+  // 腿关节：大腿 4.05 + 小腿 4.05（髋 19.6 → 踝 27.7，靴底落在 y≈30；腿长比旧版 +19%，成人比例）
+  const THIGH = 4.05, SHIN = 4.05;
   function legJoints(rig, near) {
     const hipX = near ? 13 : 7;
     const a = near ? rig.legN : rig.legF;
@@ -591,13 +622,15 @@
     drawArmAt([3 + shoulderShift, 12], rig.far, pal, look, true, rig.bendF, t, rig, false);
     drawLeg(rig, pal, false);
     drawLeg(rig, pal, true);
-    const outfit = spr.OUTFIT[look.outfit] || spr.OUTFIT.tunic;
-    shearedBlit(outfit, 0, 11, pal, tilt);
     const headShift = Math.round(tilt) + Math.round(rig.headX);
     const headY = Math.round(rig.headY + tilt * 0.15);
     api.blit(spr.FACE, headShift, headY, pal);
     if (look.hair && spr.HAIR[look.hair]) api.blit(spr.HAIR[look.hair], headShift, headY, pal);
     if (look.hat && spr.HAT[look.hat]) api.blit(spr.HAT[look.hat], headShift, headY, pal);
+    const outfit = spr.OUTFIT[look.outfit] || spr.OUTFIT.tunic;
+    shearedBlit(outfit, 0, 10, pal, tilt);
+    drawHunterKit(pal, tilt);
+    if (look.shield) drawShield(pal, rig.pose === "guard");
     drawArmAt([16 + shoulderShift, 12], rig.near, pal, look, false, rig.bendN, t, rig, true);
     if (!(opts && opts.noAura)) drawAura(cls, look, t, opts && opts.ghost);
     g.restore();
