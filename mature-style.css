@@ -1,0 +1,228 @@
+/* ============================================================
+   mature-style.css — 「冷峻画风」视觉层
+   只改表现：去饱和、硬阴影、暗色 UI、电影暗角。
+   不改角色年龄、剧情、好感或任何玩法数值。
+   ============================================================ */
+
+body.mature-visual {
+  --wood: #2b2723;
+  --wood-dark: #211d19;
+  --wood-deep: #161310;
+  --plank: #4a4238;
+  --brass: #9a8662;
+  --brass-dark: #6e5c42;
+  --brass-light: #d6c5a2;
+  --parchment: #cfc4ad;
+  --parchment-dark: #a89b82;
+  --cream: #ded4bf;
+  --muted: #a89e8b;
+  --faint: #7e7464;
+  --gold: #c9a75a;
+  --green: #7f9a6c;
+  --red: #c46a5a;
+  --blue: #7f9aad;
+  --purple: #9a87ae;
+  background:
+    radial-gradient(circle at 50% -18%, #2a241c 0, transparent 44%),
+    radial-gradient(circle at 12% 110%, #151812 0, transparent 38%),
+    linear-gradient(180deg, #171310 0%, #100d0a 62%, #080706 100%);
+}
+
+body.mature-visual .background-stars { opacity: .28; }
+
+body.mature-visual .game-frame {
+  border-color: #6e5c42;
+  box-shadow:
+    0 0 0 4px #0d0b09,
+    0 0 0 5px #3f3830,
+    0 16px 40px #000000cc,
+    inset 0 0 0 2px #1a1714,
+    inset 0 3px 0 #3f3830;
+}
+
+body.mature-visual #gameCanvas {
+  filter: saturate(.76) contrast(1.08) brightness(.95) sepia(.035);
+}
+
+body.mature-visual .canvas-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 46%, transparent 52%, #05030266 100%),
+    repeating-linear-gradient(0deg, transparent 0 2px, #00000008 2px 3px);
+}
+
+body.mature-visual .canvas-glint { opacity: .30; }
+
+body.mature-visual .frame-bar,
+body.mature-visual .frame-bottom {
+  color: #8f8574;
+  background: #211d19;
+}
+
+body.mature-visual .location-label { color: #cfc4ad; }
+body.mature-visual .location-dot { background: #7f9a6c; box-shadow: 0 0 6px #7f9a6c; }
+
+body.mature-visual .quest-strip {
+  background: linear-gradient(90deg, #211d19, #161310);
+  border-color: #6e5c42;
+  box-shadow: inset 3px 0 0 #9a8662, inset 0 2px 0 #3f3830;
+}
+
+body.mature-visual .side-panel {
+  background: linear-gradient(180deg, #26221e, #191613);
+  border-color: #6e5c42;
+  box-shadow: 0 0 0 4px #0d0b09, 0 12px 30px #000000aa, inset 0 2px 0 #3f3830;
+}
+
+body.mature-visual .game-tabs {
+  background: #211d19;
+  border-bottom-color: #4a4238;
+}
+
+body.mature-visual .tab-btn {
+  color: #8f8574;
+  background: #191613;
+  border-color: #3f3830;
+}
+
+body.mature-visual .tab-btn:hover { color: #ded4bf; background: #2b2723; }
+body.mature-visual .tab-btn.active {
+  color: #1a1714;
+  background: #cfc4ad;
+  border-color: #9a8662;
+  box-shadow: inset 0 -3px 0 #a89b82;
+}
+body.mature-visual .tab-btn.panel-close { color: #7e7464; }
+
+body.mature-visual .panel-heading h2 { color: #d6c5a2; }
+body.mature-visual .panel-heading > span {
+  color: #ded4bf;
+  background: #2b2723;
+  border-color: #6e5c42;
+}
+body.mature-visual .panel-note { color: #8f8574; }
+
+body.mature-visual .pixel-button {
+  color: #e4dac4;
+  background: #51463a;
+  border-color: #9a8662;
+  box-shadow: inset 0 2px 0 #6e6151, inset 0 -3px 0 #2a241e;
+}
+body.mature-visual .pixel-button:hover { background: #635544; }
+body.mature-visual .pixel-button.secondary { background: #302b24; color: #cfc4ad; }
+body.mature-visual .pixel-button:disabled { color: #6e6558; background: #211d19; }
+
+body.mature-visual .item-row {
+  background: #191613;
+  border-color: #3f3830;
+  border-left-color: #5d5244;
+}
+body.mature-visual .item-row.rarity-3 { background: #241d18; }
+body.mature-visual .item-info strong { color: #ded4bf; }
+
+body.mature-visual .rank-bar {
+  background: #0f0d0b;
+  box-shadow: inset 0 0 0 1px #3f3830;
+}
+body.mature-visual .rank-bar > i {
+  background: linear-gradient(90deg, #7a6a4a, #c9a75a);
+}
+
+body.mature-visual .npc-theater {
+  background:
+    radial-gradient(circle at 50% 62%, #c9a75a16 0 30%, transparent 62%),
+    repeating-linear-gradient(0deg, #13110f 0 2px, #191613 2px 4px);
+  border-color: #6e5c42;
+  box-shadow: inset 0 0 30px #000000dd, inset 0 -18px 20px #000000aa;
+}
+
+body.mature-visual .npc-portrait-hit {
+  transform: scaleY(1.04);
+  transform-origin: 50% 100%;
+}
+
+body.mature-visual .npc-portrait {
+  filter: saturate(.66) contrast(1.14) brightness(.90) drop-shadow(0 7px 0 #050302cc) drop-shadow(0 0 7px #c9a75a22);
+}
+
+body.mature-visual .npc-theater-glow {
+  background: radial-gradient(ellipse at 50% 70%, #7f9aad22, transparent 66%);
+}
+body.mature-visual .mood-shy .npc-theater-glow,
+body.mature-visual .mood-flirty .npc-theater-glow {
+  background: radial-gradient(ellipse at 50% 70%, #9a5a5230, transparent 66%);
+}
+body.mature-visual .mood-laugh .npc-theater-glow {
+  background: radial-gradient(ellipse at 50% 70%, #c9a75a28, transparent 66%);
+}
+
+body.mature-visual .npc-emote {
+  width: 34px;
+  height: 34px;
+  border-radius: 0;
+  color: #d6c5a2;
+  background: #2a2622;
+  border-color: #6e5c42;
+  box-shadow: 0 2px 0 #0d0b09, inset 0 0 0 1px #4a4238;
+  font-size: 15px;
+}
+
+body.mature-visual .npc-stage-tag {
+  color: #d6c5a2;
+  background: #2a2622dd;
+  border-color: #6e5c42;
+}
+body.mature-visual .npc-stage-tag em { color: #c9a75a; border-left-color: #6e5c42; }
+
+body.mature-visual .npc-plate {
+  color: #ded4bf;
+  background: linear-gradient(90deg, #0d0b09ee, #2a241e 55%, #0d0b09ee);
+  border-color: #6e5c42;
+  box-shadow: inset 0 1px 0 #3f3830;
+}
+body.mature-visual .npc-plate strong { color: #d6c5a2; }
+body.mature-visual .npc-plate small { color: #a89e8b; }
+
+body.mature-visual .npc-speech {
+  color: #1a1714;
+  background: linear-gradient(180deg, #cfc4ad, #b3a68e);
+  border-color: #6e5c42;
+  box-shadow: inset 0 0 0 2px #e4dac4, 0 3px 0 #0d0b09;
+}
+body.mature-visual .npc-speech::after {
+  background: #cfc4ad;
+  border-color: #6e5c42;
+}
+body.mature-visual .npc-quote { color: #7e6a4a; }
+
+body.mature-visual .message-box {
+  background: linear-gradient(180deg, #211d19, #161310);
+  border-color: #4a4238;
+}
+body.mature-visual .message-heading { color: #cfc4ad; }
+body.mature-visual .message-log > div { color: #a89e8b; }
+
+body.mature-visual .coin-purse {
+  background: #211d19;
+  border-color: #6e5c42;
+}
+body.mature-visual .coin-purse strong { color: #c9a75a; }
+
+body.mature-visual .utility-button {
+  color: #cfc4ad;
+  background: #211d19;
+  border-color: #4a4238;
+}
+body.mature-visual .utility-button:hover { background: #2b2723; }
+body.mature-visual #styleBtn { color: #d6c5a2; border-color: #9a8662; }
+
+body.mature-visual .site-header h1 { color: #ded4bf; }
+body.mature-visual .brand-mark {
+  background: #211d19;
+  border-color: #6e5c42;
+  box-shadow: inset 0 0 0 2px #3f3830;
+}
