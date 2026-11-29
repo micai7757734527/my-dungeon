@@ -8,7 +8,7 @@
  *
  * 效果清单（全部在 480×270 缓冲上完成，随 2× 最近邻放大）：
  *   1. 移轴景深 tilt-shift：上下远景/近景轻模糊，中景（玩家活动带）锐利
- *   2. 泛光 bloom：亮部（火把/灯窗/传送门/魔法）柔光外溢
+ *   2. 泛光 bloom：暗部压黑后模糊叠加，只有真实光源（火把/灯窗/传送门/魔法）外溢光晕
  *   3. 场景调色：城镇暖调 / 黄昏橙调 / 夜晚蓝调 / 地牢冷蓝 / 室内暖木色
  *   4. 纵深雾：城镇地平线雾霭、地牢顶部深度黑、室内顶棚阴影
  *   5. 体积光：地牢顶部斜射光柱（缓慢摆动）
@@ -64,15 +64,15 @@
     bloomCvs = makeCanvas(w, h); bloomCtx = bloomCvs.getContext("2d");
     dofCvs = makeCanvas(w, h); dofCtx = dofCvs.getContext("2d");
     // 移轴遮罩：alpha 通道决定模糊层的保留量
-    //   上（远景 山/天空）0.85 → 中景 0（锐利）→ 下（近景 地面）0.62
+    //   上（远景 山/天空）0.7 → 中景 0（锐利）→ 下（近景 地面）0.45；带区收窄，避免像素被糊掉
     maskCvs = makeCanvas(w, h);
     const mc = maskCvs.getContext("2d");
     const g = mc.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0.0, "rgba(255,255,255,0.85)");
-    g.addColorStop(0.34, "rgba(255,255,255,0.5)");
-    g.addColorStop(0.46, "rgba(255,255,255,0)");
+    g.addColorStop(0.0, "rgba(255,255,255,0.7)");
+    g.addColorStop(0.3, "rgba(255,255,255,0.4)");
+    g.addColorStop(0.42, "rgba(255,255,255,0)");
     g.addColorStop(0.8, "rgba(255,255,255,0)");
-    g.addColorStop(1.0, "rgba(255,255,255,0.62)");
+    g.addColorStop(1.0, "rgba(255,255,255,0.45)");
     mc.fillStyle = g;
     mc.fillRect(0, 0, w, h);
     vigCvs = null; vigKey = "";
@@ -172,6 +172,7 @@
 
     const mode = (game && game.mode) || "town";
     const inDungeon = mode === "dungeon" || (mode === "dead" && game && game.savedInDungeon);
+    const ulting = !!(game && game.player && game.player.focus && game.player.focus.ult > 0);   // 究极解放中：氛围层同步提亮
     const phase = ((game && game.dayClock) || 0) / 120;
     const night = phase > 0.72;
     const t = (game && game.time) || 0;
@@ -187,11 +188,11 @@
       bloomCtx.save();
       bloomCtx.setTransform(1, 0, 0, 1, 0, 0);
       bloomCtx.clearRect(0, 0, w, h);
-      bloomCtx.filter = "blur(2.5px) brightness(1.55) contrast(1.6)";
+      bloomCtx.filter = "blur(3px) brightness(2.1) contrast(3)";   // 强压暗部：只让真实高光外溢，不糊全屏
       bloomCtx.drawImage(ctx.canvas, 0, 0);
       bloomCtx.restore();
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = inDungeon ? 0.26 : 0.2;
+      ctx.globalAlpha = (inDungeon ? 0.18 : 0.14) + (ulting ? 0.08 : 0);
       ctx.drawImage(bloomCvs, 0, 0);
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
@@ -200,7 +201,7 @@
       dofCtx.save();
       dofCtx.setTransform(1, 0, 0, 1, 0, 0);
       dofCtx.clearRect(0, 0, w, h);
-      dofCtx.filter = "blur(2.2px)";
+      dofCtx.filter = "blur(1.6px)";
       dofCtx.drawImage(ctx.canvas, 0, 0);
       dofCtx.filter = "none";
       dofCtx.globalCompositeOperation = "destination-in";
@@ -215,9 +216,10 @@
     if (inDungeon) tint = "rgba(52,72,132,0.08)";
     else if (mode === "interior") tint = "rgba(255,180,105,0.06)";
     else if (mode === "town" || mode === "dead") {
-      tint = night ? "rgba(34,44,96,0.06)" : phase > 0.55 ? "rgba(255,140,70,0.05)" : "rgba(255,198,120,0.045)";
-    } else tint = "rgba(255,198,120,0.04)";   // 标题画面
+      tint = night ? "rgba(34,44,96,0.03)" : phase > 0.55 ? "rgba(255,140,70,0.03)" : "rgba(255,198,120,0.025)";
+    } else tint = "rgba(255,198,120,0.02)";   // 标题画面
     if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, w, h); }
+    if (ulting) { ctx.fillStyle = "rgba(255,205,90,0.05)"; ctx.fillRect(0, 0, w, h); }   // 究极金晕
 
     // 4) 纵深雾
     if (inDungeon) {
@@ -232,7 +234,7 @@
       const y0 = Math.round(h * 0.4);
       const g = ctx.createLinearGradient(0, y0 - 18, 0, y0 + 34);
       g.addColorStop(0, "rgba(232,226,214,0)");
-      g.addColorStop(0.5, "rgba(232,226,214,0.10)");
+      g.addColorStop(0.5, "rgba(232,226,214,0.08)");
       g.addColorStop(1, "rgba(232,226,214,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, y0 - 18, w, 52);
@@ -245,17 +247,20 @@
       ctx.fillRect(0, 0, w, h * 0.3);
     }
 
-    // 5) 地牢体积光：顶部斜射光柱，缓慢摆动
+    // 5) 地牢体积光：只从洞顶裂缝漏下来，0.34H 以下渐隐——不再整根穿过墙面与战场
     if (inDungeon) {
       ctx.globalCompositeOperation = "lighter";
+      const fade = ctx.createLinearGradient(0, 0, 0, h * 0.34);
+      fade.addColorStop(0, "rgba(185,208,255,0.05)");
+      fade.addColorStop(1, "rgba(185,208,255,0)");
       for (let i = 0; i < 3; i++) {
         const bx = 70 + i * 150 + Math.sin(t * 0.22 + i * 2.1) * 10;
-        ctx.fillStyle = "rgba(185,208,255,0.05)";
+        ctx.fillStyle = fade;
         ctx.beginPath();
         ctx.moveTo(bx, 0);
         ctx.lineTo(bx + 26, 0);
-        ctx.lineTo(bx + 78, h);
-        ctx.lineTo(bx + 46, h);
+        ctx.lineTo(bx + 78, h * 0.34);
+        ctx.lineTo(bx + 46, h * 0.34);
         ctx.closePath();
         ctx.fill();
       }
@@ -266,7 +271,7 @@
     drawParticles(ctx, mode === "title" ? "town" : mode, night, t, dt, w, h);
 
     // 7) 渐晕
-    ctx.drawImage(vignette(w, h, inDungeon ? 0.36 : mode === "interior" ? 0.3 : 0.26), 0, 0);
+    ctx.drawImage(vignette(w, h, inDungeon ? 0.32 : mode === "interior" ? 0.3 : 0.26), 0, 0);
 
     ctx.restore();
   }
