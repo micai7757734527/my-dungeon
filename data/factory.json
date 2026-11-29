@@ -1,0 +1,153 @@
+{
+  "machines": [
+    {
+      "id": "juicer_bat",
+      "name": "蝙蝠果汁机",
+      "cost": 800,
+      "unlock": "通关地牢一层·蝙蝠洞窟",
+      "desc": "顶部的投料口直接塞活蝙蝠，罐里暗紫色的液体会自己冒泡。猎奇，但城里人排队买。",
+      "consume": "bat_wing",
+      "consumePerDay": 6,
+      "output": "bat_juice",
+      "outputPerDay": 4,
+      "feed": "bat",
+      "feedCap": 20,
+      "feedBonusPerUnit": 0.05,
+      "premium": "bat_juice_premium",
+      "frames": 2,
+      "fps": 6,
+      "size": [
+        48,
+        56
+      ],
+      "anchor": "bottom-center",
+      "files": [
+        "assets/props/factory/juicer_bat_0.png",
+        "assets/props/factory/juicer_bat_1.png"
+      ]
+    },
+    {
+      "id": "gel_mixer",
+      "name": "凝胶搅拌机",
+      "cost": 600,
+      "unlock": "通关地牢一层·史莱姆巢穴",
+      "desc": "把史莱姆凝胶打成绵密的布丁。注意：布丁偶尔会试图逃走。",
+      "consume": "slime_gel",
+      "consumePerDay": 8,
+      "output": "gel_pudding",
+      "outputPerDay": 4,
+      "feed": "slime",
+      "feedCap": 15,
+      "feedBonusPerUnit": 0.05,
+      "premium": null,
+      "frames": 2,
+      "fps": 6,
+      "size": [
+        40,
+        48
+      ],
+      "anchor": "bottom-center",
+      "files": [
+        "assets/props/factory/gel_mixer_0.png",
+        "assets/props/factory/gel_mixer_1.png"
+      ]
+    },
+    {
+      "id": "bone_grinder",
+      "name": "骨粉研磨机",
+      "cost": 500,
+      "unlock": "通关地牢二层·骸骨回廊",
+      "desc": "石磨日夜转，骷髅兵进去，细腻骨粉出来。肥料店和面点师都是常客。",
+      "consume": "bone",
+      "consumePerDay": 5,
+      "output": "bone_meal",
+      "outputPerDay": 4,
+      "feed": "skeleton",
+      "feedCap": 10,
+      "feedBonusPerUnit": 0.05,
+      "premium": null,
+      "frames": 2,
+      "fps": 6,
+      "size": [
+        36,
+        44
+      ],
+      "anchor": "bottom-center",
+      "files": [
+        "assets/props/factory/bone_grinder_0.png",
+        "assets/props/factory/bone_grinder_1.png"
+      ]
+    },
+    {
+      "id": "crystal_cutter",
+      "name": "水晶切割台",
+      "cost": 1500,
+      "unlock": "通关地牢三层·晶簇洞窟",
+      "desc": "魔力水晶必须现切现卖，切口的光才不会跑掉。切台上永远有火花。",
+      "consume": "crystal",
+      "consumePerDay": 1,
+      "output": "crystal_shard",
+      "outputPerDay": 2,
+      "feed": null,
+      "feedCap": 0,
+      "feedBonusPerUnit": 0.0,
+      "premium": null,
+      "frames": 2,
+      "fps": 6,
+      "size": [
+        40,
+        40
+      ],
+      "anchor": "bottom-center",
+      "files": [
+        "assets/props/factory/crystal_cutter_0.png",
+        "assets/props/factory/crystal_cutter_1.png"
+      ]
+    }
+  ],
+  "shops": [
+    {
+      "id": "stall",
+      "cn": "集市地摊",
+      "cost": 200,
+      "slots": 4,
+      "maxClerks": 0,
+      "upkeepPerDay": 0,
+      "desc": "一块布一个台子。只能卖自产物，玩家亲自守摊（离线不营业）。"
+    },
+    {
+      "id": "shop",
+      "cn": "临街商铺",
+      "cost": 1500,
+      "slots": 8,
+      "maxClerks": 2,
+      "upkeepPerDay": 30,
+      "desc": "有了店面就能进货转卖，最多雇 2 名店员，白天自动营业。"
+    },
+    {
+      "id": "market",
+      "cn": "中央超市",
+      "cost": 6000,
+      "slots": 24,
+      "maxClerks": 6,
+      "upkeepPerDay": 90,
+      "desc": "城市地标。24 格货架、最多 6 名店员、自动补货，随机客流事件。"
+    }
+  ],
+  "clerk": {
+    "hireCost": 120,
+    "wagePerDay": 30,
+    "salesBonusPerClerk": 0.15,
+    "offlineHours": 8,
+    "maxClerks": 6
+  },
+  "economy": {
+    "wholesaleFactor": 0.55,
+    "priceElasticity": -1.0,
+    "oddityPremium": [
+      1.4,
+      1.8
+    ],
+    "autoRestock": true
+  }
+}
