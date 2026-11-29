@@ -13942,30 +13942,57 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     return weak ? `提示：${weak} ＞ ${defenseType}（↑ 克制 · ↓ 受制）` : "提示：岩石系没有克制关系，稳定输出";
   }
 
+  // 终章预览：把守护纪年直接推到指定年份（帮助面板里的开发者入口）
+  function jumpGuardYear(target) {
+    if (!game.legend) game.legend = { year: GUARD_START_YEAR, cycle: 1, completed: false, introShown: true };
+    const year = clamp(Math.round(target), GUARD_START_YEAR, GUARD_END_YEAR);
+    game.legend.completed = false;
+    game.legend.year = year;
+    game.day = Math.max(game.day, year);          // 天数与纪年对齐，面板显示不会倒回去
+    game.dayClock = 0;
+    saveGame();
+    panelDirty = true;
+    playSound("upgrade");
+    addMessage(`守护纪年已推进到第 ${year} 年（第 ${game.day} 天）。再过去一天，终章就会开始。`, "rare");
+  }
+  function previewEnding() {
+    if (!game.legend) game.legend = { year: GUARD_END_YEAR, cycle: 1, completed: false, introShown: true };
+    game.legend.completed = false;
+    game.legend.year = GUARD_END_YEAR;
+    game.day = Math.max(game.day, GUARD_END_YEAR);
+    saveGame();
+    startEnding();
+  }
+
   function drawHelp() {
     rect(0, 0, BW, BH, "rgba(12,9,6,0.86)");
-    parchment(34, 22, 412, 224);
-    text("冒险者手册", 240, 34, C.ink, 24, "center");
-    rect(52, 64, 376, 1, C.parchmentDark);
+    parchment(30, 18, 420, 232);
+    text("冒险者手册", 240, 28, C.ink, 24, "center");
+    rect(48, 56, 384, 1, C.parchmentDark);
     const lines = [
       "A / D 或 ← / →   左右移动（城镇）",
-      "地牢：WASD 八方向走位 · J 普攻（近战连段 / 远程射击）· Shift 闪避 · Q 守式",
-      "K / L / U / O   地牢技能：裂空斩 / 回旋斩 / 星辉波 / 守护领域",
-      "R   究极解放（FOCUS 满百）· C 已领悟的 Boss 技能",
-      "空格   跳跃（城镇）· 闪避中的完美时机可触发慢动作",
-      "E   开门 / 开宝箱 / 传送阵 / 设施与 NPC",
-      "地牢清怪后门会亮起：向东走进入下一间，向西返回上一间",
-      "V   职业 · 转职 / 觉醒",
-      "Esc   取消选址 / 关闭面板 / 暂停"
+      "地牢：WASD 走位 · J 普攻 · Shift 闪避 · Q 守式",
+      "K 裂空斩 / L 回旋斩 / U 星辉波 / O 守护领域",
+      "R 究极解放（FOCUS 满百）· C 已领悟技能",
+      "空格 跳跃 · 闪避完美时机触发慢动作",
+      "E 开门 / 宝箱 / 传送阵 / 设施 / NPC",
+      "地牢清怪后：向东进入下一间，向西返回",
+      "V 职业 · 转职 / 觉醒      Esc 取消 / 暂停"
     ];
     lines.forEach((line, index) => {
-      text(line, 58, 64 + index * 13, C.ink, 12);
+      text(line, 50, 56 + index * 12, C.ink, 10);
     });
-    text("剑快连、锤重击：骷髅兵与魔像的护甲，用碎甲战锤破得更快。", 240, 196, C.inkSoft, 12, "center");
-    text("每轮地下城随机轮换：布局、主题与怪物阵容都不同；击败镇守 Boss 掉专属武器并领悟它的技能。", 240, 208, C.inkSoft, 12, "center");
-    text("打怪会掉落饰品（护符 / 戒指 / 饰品 / 徽记），在面板「饰品」页查看与管理。", 240, 220, C.inkSoft, 12, "center");
-    text("建设 → 设施一览可「加盖楼层」，楼上透明可见、每层解锁新功能。", 240, 232, C.inkSoft, 12, "center");
-    drawCanvasButton(W / 2 - 105, 452, 210, 36, "明白了", () => { game.helpOpen = false; });
+    text("剑快连、锤重击：碎甲战锤破骷髅兵与魔像的护甲", 240, 158, C.inkSoft, 10, "center");
+    text("每轮地下城布局 / 主题 / 怪物随机；Boss 掉专属武器", 240, 170, C.inkSoft, 10, "center");
+    text("饰品在面板「饰品」页；建设可「加盖楼层」", 240, 182, C.inkSoft, 10, "center");
+    // 底部按钮行：左右为终章预览（开发者选项），中间是关闭
+    const canPreview = game.mode === "town" || game.mode === "interior";
+    if (canPreview) text("开发者选项 · 终章预览", 240, 204, "rgba(90,58,26,0.72)", 10, "center");
+    drawCanvasButton(W / 2 - 95, 430, 190, 36, "明白了", () => { game.helpOpen = false; });
+    if (canPreview) {
+      drawCanvasButton(W / 2 - 330, 430, 200, 36, "跳到第 299 年", () => { jumpGuardYear(GUARD_END_YEAR - 1); game.helpOpen = false; });
+      drawCanvasButton(W / 2 + 140, 430, 200, 36, "直接看结局", () => { game.helpOpen = false; previewEnding(); });
+    }
   }
 
   function drawCanvasButton(x, y, w, h, label, action, primary = false) {
