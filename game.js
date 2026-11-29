@@ -11,14 +11,17 @@
   // 地面本身是一条纵深带，W/S 可以在纵深里走位（清版格斗的分层站位）。
   const ROOM_HEIGHT = 1000;
   const ROOM_GROUND = 920;      // 底层地面顶面
-  const DEPTH = 46;             // 地牢纵深半宽（逻辑像素）：前后走位更明显，接近清版格斗的立体感
-  const DEPTH_REACH = 38;       // 攻击 / 受击允许的纵深差
+  const DEPTH = 60;             // 地牢纵深半宽（逻辑像素）：1 单位 z = 1 世界像素，纵深带是主战场
+  const DEPTH_REACH = 36;       // 攻击 / 受击允许的纵深差：换层错位即可闪避 / 接近，让纵深带真正可玩
+  const DEPTH_VIS = Math.round(DEPTH * 0.5);  // 纵深带视觉半高（缓冲像素）= 30，与判定一一对应
   const TOWN_DEPTH = 52;        // 星落镇的纵深半宽：主城也能前后走，街面有了立体层次
   const TOWN_BACK = -28;        // 往后最多退到这里（再往后就走进店面墙里了）
   const TOWN_FRONT = 46;        // 往前最多站到街沿
   const INTERIOR_DEPTH = 30;    // 室内纵深半宽（留一点空间感，不至于贴墙）
   const STEP_UP = 22;           // 自动上台阶的最大高度（楼梯、上下层）
   const GRAVITY = 1500;
+  // —— 视觉舒适度（护眼）：全局压低高频强刺激；改成 1 可恢复原始街机强度 ——
+  const FX_COMFORT = { shake: 0.45, flash: 0.45, hitStop: 0.75 };
   const RARITIES = [
     { name: "普通", color: "#b8c4c9", multiplier: 1 },
     { name: "优秀", color: "#63d68a", multiplier: 1 },
@@ -96,6 +99,51 @@
     { id: "talk", name: "邻里往来", text: "与居民交谈 %n 次", needs: [2, 3, 5], gold: 60, pop: 3 },
     { id: "capture", name: "伙伴收集", text: "收服 %n 只野生伙伴", needs: [1, 2, 2], gold: 120, pop: 3 },
     { id: "enhance", name: "磨砺装备", text: "强化装备 %n 次", needs: [1, 2, 3], gold: 80, pop: 2 }
+  ];
+  // 三百年代谢：开局已是第 288 年，之后每过一天推进一年，第 300 年触发终章。
+  const GUARD_START_YEAR = 288;
+  const GUARD_END_YEAR = 300;
+  const WARM_MOMENTS = [
+    "黛拉把刚烤好的面包放在你门口，敲了两下门就走了。",
+    "古斯一边打磨剑，一边嘟囔：「顺手磨的，别多想。」",
+    "莉娅巡逻回来，把一朵路边的小花插在你的柜台缝里。",
+    "米娜又写满了一页笔记，最后一行是：「今天店主也很好。」",
+    "罗伊蹲在门口算账，算着算着开始哼歌。",
+    "露娜校准完钟表，顺手把你店里的挂钟也调准了。",
+    "波普把最大的一颗蘑菇挑出来，硬塞给你。",
+    "镇上的孩子把你的店当成躲雨的地方，走时留下一句谢谢。",
+    "面包房飘来的甜味，把整条街都烘得软软的。",
+    "有人在你店门口放了一小篮星落麦穗，没说名字。",
+    "傍晚的广场上，大家把椅子搬出来，谁也没提地下城。",
+    "夜里巡街时，每一扇窗都还亮着一盏等你回来的灯。",
+    "黛拉说：别老一个人守着，镇子也是你的家。",
+    "你忽然想起，自己已经很久没有梦见那扇门了。",
+    "风把招牌吹得吱呀响，像有人在轻轻说：辛苦了。"
+  ];
+  const ENDING_CREDITS = [
+    { s: "三百年之约", size: 22, color: "#ffe9a8", gap: 18 },
+    { s: "—— 星落镇守护纪 ——", size: 10, color: "#c2ad86", gap: 30 },
+    { s: "你在这座镇上守了很久。", size: 12, color: "#f3e3b8", gap: 18 },
+    { s: "久到面包房的炉火换过三代人，", size: 11, color: "#c2ad86", gap: 12 },
+    { s: "久到铁匠的义肢比你先记住每一道剑痕。", size: 11, color: "#c2ad86", gap: 22 },
+    { s: "莉娅说，你的眼睛里有一场没下完的雪。", size: 11, color: "#c2ad86", gap: 12 },
+    { s: "米娜把你的故事写了七卷，还舍不得写结局。", size: 11, color: "#c2ad86", gap: 22 },
+    { s: "露娜的记录里，日出每天晚了零点三秒。", size: 11, color: "#c2ad86", gap: 12 },
+    { s: "罗伊说：门上的字我替你守着，你别怕。", size: 11, color: "#c2ad86", gap: 22 },
+    { s: "黛拉每天多留一盏灯。她说，晚归的人需要。", size: 11, color: "#c2ad86", gap: 26 },
+    { s: "三百年里，你把深渊的梦一直按在门后。", size: 11, color: "#e8cf9a", gap: 16 },
+    { s: "直到第三百年的清晨，", size: 11, color: "#e8cf9a", gap: 12 },
+    { s: "门里终于传来一句很轻的：谢谢。", size: 11, color: "#ffd75a", gap: 28 },
+    { s: "你把剑放在柜台上，像放下一件旧货。", size: 11, color: "#c2ad86", gap: 12 },
+    { s: "镇民没有哭。他们只是把街灯一盏盏点亮。", size: 11, color: "#c2ad86", gap: 12 },
+    { s: "—— 因为有人要来了。", size: 12, color: "#ffe9a8", gap: 30 },
+    { s: "企划 · 程序 · 美术", size: 10, color: "#96825e", gap: 14 },
+    { s: "星落镇全体镇民", size: 12, color: "#f3e3b8", gap: 18 },
+    { s: "特别感谢", size: 10, color: "#96825e", gap: 14 },
+    { s: "每一位在深夜推开店门的顾客", size: 11, color: "#f3e3b8", gap: 12 },
+    { s: "以及，屏幕前的你", size: 11, color: "#ffd75a", gap: 26 },
+    { s: "MY DUNGEON", size: 14, color: "#ffe9a8", gap: 12 },
+    { s: "三百年后，故事重新开始。", size: 11, color: "#c2ad86", gap: 18 }
   ];
 
   // =====================================================================
@@ -217,18 +265,18 @@
   //  面向右绘制，朝左时整张镜像；手臂、武器、披风、光环由渲染层按姿势程序化叠加。
   // [[CLASS-SPRITES:START]]
   // ---------------------------------------------------------------------
-  // 面部 v2：眼窝阴影 + 鼻侧影 + 腮红 + 嘴角收影，像素小脸上更有「真人感」。
+  // 面部 v3：成年化 —— 发色眉弓 / 窄眼高光 / 直鼻 / 平直薄唇，去掉幼态腮红
   const HERO_FACE = [
     "....SSSSSSSSSSSS....",
     "...sSSSSSSSSSSSSs...",
     "...sSSSSSSSSSSSSs...",
     "...sSSSSSSSSSSSSs...",
-    "...sSsEeSSSSEesSs...",
-    "...sSSEESSSSEESSs...",
-    "...sSSSSSSsSSSSSs...",
-    "...sSbSSSoosSSbSs...",
+    "...sSSHHSSSSHHSSs...",
+    "...sSsESSSSSSEsSs...",
+    "...sSSSSSSSSSSSSs...",
+    "...sSSSSSSSSSSSSs...",
+    "...sSSSSSooSSSSSs...",
     "....sSSSSSSSSSSs....",
-    ".....sSSSSSSSSs.....",
     "......ssssssss......"
   ];
   const HERO_LEGS = {
@@ -565,7 +613,7 @@
       "....AAAAAAAAAAAA....",
       "....aAAAAAAAAAAa....",
       "....AAAAAAAAAAAA....",
-      "...AAAXAAAAAAXAA...",
+      "...AAAXAAAAAAXAAA...",
       "...AaAAAAAAAAAAaA..."
     ],
     robe_gem: [
@@ -624,10 +672,11 @@
   // combo = 普攻三段，air = 空中攻击，skills = K/L/U/O 技能（按键见 MOVES[key]）。
   // ---------------------------------------------------------------------
   const HERO_BASE_PAL = {
-    S: "#f2c9a0", s: "#d4a27a", E: "#2a1f1a", e: "#ffffff", o: "#b06a5a", b: "#d99a72",
-    M: "#d7dde3", m: "#a9b2bb", G: "#f0c75a", L: "#b07a4a", l: "#8a5a34",
-    W: "#e8dcc4", w: "#c8b89a", T: "#3a2a24", t: "#c8453a",
-    X: "#c8453a", x: "#8f2c28", Y: "#e8dcc4", y: "#b8a888"
+    // 猎人公会基础色：骨白 / 锈铁 / 苔绿 / 炉火铜
+    S: "#e8c39e", s: "#c79a72", E: "#241a14", e: "#fff6e2", o: "#a85a3c",
+    M: "#bdb6a4", m: "#938c7a", G: "#d9a441", L: "#a8703f", l: "#7a4e2c",
+    W: "#d8cdb0", w: "#b3a888", T: "#3a3a30", t: "#a8552f",
+    X: "#a8552f", x: "#7a3520", Y: "#d8cdb0", y: "#b3a888"
   };
   const CLASSES = {
     base: {
@@ -636,7 +685,7 @@
       desc: "白天看店、晚上下地的万能新手。挥剑三连加一发星辉弹，什么都能应付一点。",
       next: ["sword", "fighter", "gunner", "mage"],
       combo: ["base_1", "base_2", "base_3"], air: "base_air", skills: ["base_star", "base_whirl", "base_guard", "base_meteor"],
-      look: { hair: "short", outfit: "tunic", weapon: "sword", sleeve: "long", H: "#4a3226", h: "#2e1e16", A: "#d9cfae", a: "#b3a888", B: "#8a5a34", P: "#545c78", p: "#3e455c", F: "#3a2818", f: "#2a1c10", X: "#c8453a" }
+      look: { hair: "short", outfit: "tunic", weapon: "sword", sleeve: "long", shield: true, coat: true, mantle: true, scarf: "#b8563a", H: "#3a2a20", h: "#241812", A: "#66704c", a: "#4a5236", B: "#7a4e2c", P: "#44422f", p: "#2f2e20", F: "#33302a", f: "#241810", X: "#a8552f" }
     },
     sword: {
       name: "剑士", tier: 1, color: "#8fd0ff", hp: 1.1, mp: 1, speed: 220, atk: 2, crit: 0.08, weaponNoun: "剑", req: 3, cost: 0,
@@ -795,7 +844,7 @@
     // —— 碎甲战锤：慢、重、破甲；与剑的「快、轻、连」形成两套手感 ——
     hm_1: { name: "抡锤", dur: 0.46, root: true, sfx: "hammerSwing", poses: [[0, "heavyWind"], [0.14, "slamHold"], [0.2, "heavyHit"]], steps: [{ at: 0.2, hit: [-8, -4, 60, 58], mult: 1.35, kb: 260, stop: 0.1, shake: 5, tex: "impact_burst", sfxHit: "hammerHit", fx: [["shock", 26, 52, { r: 26, c: "#e8d8b0" }], ["burst", 20, 34, { n: 10, c: "#c8b48a", sp: 150 }]] }] },
     hm_2: { name: "回身重砸", dur: 0.54, root: true, sfx: "hammerSwing", poses: [[0, "swingWind"], [0.12, "slamHold"], [0.24, "heavyHit"]], steps: [{ at: 0.24, hit: [-10, -8, 70, 66], mult: 1.55, kb: 180, down: 280, stop: 0.12, shake: 7, tex: "impact_burst", sfxHit: "hammerHit", fx: [["ring", 26, 26, { r0: 6, r1: 30, c: "#e8d8b0" }], ["crack", 34, 54], ["burst", 24, 40, { n: 12, c: "#b8a888", sp: 170 }]] }] },
-    hm_3: { name: "碎地一击", dur: 0.72, root: true, sfx: "hammerSwing", poses: [[0, "heavyWind"], [0.14, "slamHold"], [0.3, "heavyHit"]], steps: [{ at: 0.3, hit: [-14, -10, 80, 74], mult: 2.5, up: 280, kb: 320, stop: 0.18, shake: 12, flash: 0.12, zoom: 0.07, tex: "impact_burst", sfxHit: "hammerHit", fx: [["shock", 34, 52, { r: 46, c: "#e8d8b0" }], ["ring", 28, 34, { r0: 8, r1: 46, c: "#c8b48a" }], ["crack", 40, 52], ["burst", 28, 40, { n: 20, c: "#c8b48a", sp: 220 }]] }] },
+    hm_3: { name: "碎地一击", dur: 0.72, root: true, sfx: "hammerSwing", poses: [[0, "heavyWind"], [0.14, "slamHold"], [0.3, "heavyHit"]], steps: [{ at: 0.3, hit: [-14, -10, 80, 74], mult: 2.5, down: 420, kb: 320, stop: 0.18, shake: 12, flash: 0.12, zoom: 0.07, tex: "impact_burst", sfxHit: "hammerHit", fx: [["shock", 34, 52, { r: 46, c: "#e8d8b0" }], ["ring", 28, 34, { r0: 8, r1: 46, c: "#c8b48a" }], ["crack", 40, 52], ["burst", 28, 40, { n: 20, c: "#c8b48a", sp: 220 }]] }] },
     hm_air: { name: "落锤", air: true, dur: 0.46, sfx: "hammerSwing", poses: [[0, "air"], [0.12, "heavyHit"]], steps: [{ at: 0.12, hit: [-8, 2, 64, 74], mult: 1.55, kb: 80, down: 560, stop: 0.1, shake: 7, tex: "impact_burst", sfxHit: "hammerHit", fx: [["ring", 24, 30, { r0: 6, r1: 28, c: "#e8d8b0" }], ["shock", 26, 50, { r: 24, c: "#c8b48a" }]] }] },
     base_star: { name: "星辉冲击", key: "k", mp: 12, cd: 1.2, dur: 0.4, poses: [[0, "cast"], [0.12, "castUp"]], desc: "凝聚星辉射出可穿透两个敌人的冲击弹。", steps: [{ at: 0.12, shoot: ["star", 1, 0], vx: 470, mult: 2.0, dx: 6, dy: 12, w: 34, h: 18, life: 1.5, pierce: 2, stop: 0.04, shake: 3, fx: [["flash", 22, 14, { r: 10, c: "#79dfff" }]] }] },
     base_whirl: { name: "回旋斩", key: "l", mp: 20, cd: 3.5, dur: 0.5, spin: true, poses: [[0, "spin"]], desc: "原地回旋连斩三下，最后一击把敌人挑空。", steps: [{ at: 0.08, hit: [-30, -4, 88, 52], mult: 0.55, hits: 3, every: 0.1, kb: 60, stop: 0.02, shake: 2, tex: "slash" }, { at: 0.4, hit: [-30, -20, 88, 70], mult: 1.0, up: 300, kb: 60, stop: 0.06, shake: 4, tex: "slash_heavy", fx: [["ring", 14, 22, { r0: 6, r1: 26, c: "#fff2ad" }]] }] },
@@ -910,6 +959,8 @@
   };
   const AWAKEN_LEVEL = 12;
   const AWAKEN_COST = 800;
+  const HERO_LEVEL_CAP = 40;
+  const SWITCH_COST = 80;   // 已转职后在同阶职业之间切换的手续费
 
   // =====================================================================
   //  城镇建设：地块 / 设施目录 / 城镇等级 / 研究 / 相邻组合
@@ -952,22 +1003,25 @@
   // 地标（星之塔 / 黄金商馆）与旅店 / 商店 / 铁匠铺 / 大门等固定建筑保持原样，不参与加盖。
   const FLOOR_HEIGHT = 46;
   const FLOOR_BUILD_TIME = { 2: 8, 3: 12 };
+  // top   = 二层地板离地高度：直接压在首层屋顶（含招牌）最高点上，不再悬空。
+  // bodyX / bodyW = 与首层建筑正面等宽的墙体范围（缓冲坐标），保证加盖层不宽出地基。
+  // style / trim / roof = 沿用首层建筑的材质与屋面色，画风保持一致。
   const FLOOR_DEFS = {
-    potion: { max: 3, top: 86, tint: "#6fbf9a",
+    potion: { max: 3, top: 80, bodyX: 2, bodyW: 76, style: "plank", winDeco: "planter", tint: "#3d4f45", wall: "#3c4a42", trim: "#46524e", roof: "#46524e",
       f2: { name: "草药实验室", desc: "酿造速度 +40%", pop: 8 },
       f3: { name: "炼金天台", desc: "药水库存 +2，酿造速度再 +25%", pop: 8 } },
-    bakery: { max: 2, top: 100, tint: "#e8a96b",
+    bakery: { max: 2, top: 88, bodyX: 2, bodyW: 76, style: "plank", winDeco: "awning", tint: "#5b4232", wall: "#5a4432", trim: "#5f2a24", roof: "#5f2a24",
       f2: { name: "烘焙工坊", desc: "每天清晨面包 +1", pop: 8 } },
-    warehouse: { max: 3, top: 66, tint: "#b08a5a",
+    warehouse: { max: 3, top: 64, bodyX: 4, bodyW: 72, style: "plank", winDeco: "shutter", tint: "#6e5a44", wall: "#5f4c38", trim: "#8f6238", roof: "#8f6238",
       f2: { name: "阁楼货区", desc: "背包上限 +10", pop: 8 },
       f3: { name: "掌柜账房", desc: "出售价 +5%", pop: 8 } },
-    guild: { max: 3, top: 108, tint: "#c26a5a",
+    guild: { max: 3, top: 94, bodyX: 2, bodyW: 76, style: "stone", winDeco: "arch", tint: "#6a6f66", wall: "#666b63", trim: "#444843", roof: "#444843",
       f2: { name: "作战会议室", desc: "席位 +1，委托报酬 +10%", pop: 8 },
       f3: { name: "英雄纪念堂", desc: "探险速度 +10%，人气 +10", pop: 10 } },
-    library: { max: 3, top: 120, tint: "#7f8fc2",
+    library: { max: 3, top: 106, bodyX: 4, bodyW: 72, style: "panel", winDeco: "arch", tint: "#454f66", wall: "#414b60", trim: "#31394a", roof: "#31394a",
       f2: { name: "自习室", desc: "研究费用 -15%", pop: 8 },
       f3: { name: "观星阁", desc: "人气 +12", pop: 12 } },
-    studio: { max: 3, top: 82, tint: "#9a7fc2",
+    studio: { max: 3, top: 80, bodyX: 4, bodyW: 72, style: "panel", winDeco: "neon", tint: "#4a463c", wall: "#3f3d4a", trim: "#2a2735", roof: "#2a2735",
       f2: { name: "测试间", desc: "游戏品质 +0.3", pop: 8 },
       f3: { name: "发布礼堂", desc: "人气 +12", pop: 12 } }
   };
@@ -1001,52 +1055,52 @@
   const INTERIOR_DOOR_X = 150;        // 门口（世界坐标）
   const INTERIOR_COUNTER_X = 700;     // 柜台互动点（世界坐标）
   const INTERIORS = {
-    inn: { title: "旅店 · 一楼大厅", keeper: "黛拉", keeperCls: "archer", theme: "inn", wall: "#5a4436", floor: "#8a5a36",
+    inn: { title: "旅店 · 一楼大厅", keeper: "黛拉", keeperCls: "archer", theme: "inn", wall: "#40342a", floor: "#66462a",
       entrance: "壁炉烧得正旺，锅里炖着今天的蘑菇汤。", action: "inn", actionText: "E  在壁炉旁休息 · 全恢复" },
-    shop: { title: "冒险者商店", keeper: "", keeperCls: "", theme: "shop", wall: "#584436", floor: "#8f6b44",
+    shop: { title: "冒险者商店", keeper: "", keeperCls: "", theme: "shop", wall: "#40342a", floor: "#6e5436",
       entrance: "货架上摆满从地下城带回来的战利品。", action: "shop", actionText: "E  查看货架与经营面板" },
-    forge: { title: "铁匠铺", keeper: "古斯", keeperCls: "sword", theme: "forge", wall: "#4a4238", floor: "#6b5c4e",
+    forge: { title: "铁匠铺", keeper: "古斯", keeperCls: "sword", theme: "forge", wall: "#38322c", floor: "#524a3e",
       entrance: "炉火通红，铁砧上还搁着半成品的剑胚。", action: "forge", actionText: "E  强化装备" },
-    potion: { title: "药水铺", keeper: "", keeperCls: "", theme: "potion", wall: "#3f4a46", floor: "#6b5c4e",
+    potion: { title: "药水铺", keeper: "", keeperCls: "", theme: "potion", wall: "#303834", floor: "#524a3e",
       entrance: "满屋草药味，坩埚咕嘟咕嘟冒着绿泡。", action: "potion", actionText: "E  领取酿好的药水" },
-    bakery: { title: "面包房", keeper: "", keeperCls: "", theme: "bakery", wall: "#6a4a33", floor: "#a2734a",
+    bakery: { title: "面包房", keeper: "", keeperCls: "", theme: "bakery", wall: "#4e382a", floor: "#7c5a3a",
       entrance: "烤炉的余温还在，蜂蜜面包的香气扑了满脸。", action: "bakery", actionText: "E  领取蜂蜜面包" },
-    farm: { title: "农田 · 谷仓", keeper: "", keeperCls: "", theme: "farm", wall: "#6b4a2e", floor: "#8a6b42",
+    farm: { title: "农田 · 谷仓", keeper: "", keeperCls: "", theme: "farm", wall: "#4e3826", floor: "#685234",
       entrance: "谷仓里堆着今年的星落小麦，麦香干燥而温厚。", action: "farm", actionText: "E  收获星落小麦" },
-    guild: { title: "冒险者公会", keeper: "波普", keeperCls: "rogue", theme: "guild", wall: "#4d4436", floor: "#8a6b42",
+    guild: { title: "冒险者公会", keeper: "波普", keeperCls: "rogue", theme: "guild", wall: "#3a3428", floor: "#685234",
       entrance: "墙上贴满委托单，几个冒险者正围着火盆吹牛。", action: "guild", actionText: "E  查看委托与寄存箱" },
-    library: { title: "图书馆", keeper: "米娜", keeperCls: "mage", theme: "library", wall: "#3f3d4e", floor: "#6b5c4e",
+    library: { title: "图书馆", keeper: "米娜", keeperCls: "mage", theme: "library", wall: "#31303c", floor: "#524a3e",
       entrance: "书架高到看不见顶，米娜正踮脚取一卷旧书。", action: "library", actionText: "E  查看研究项目" },
-    training: { title: "训练场", keeper: "", keeperCls: "", theme: "training", wall: "#4a4238", floor: "#8a7a5a",
+    training: { title: "训练场", keeper: "", keeperCls: "", theme: "training", wall: "#38322c", floor: "#685c44",
       entrance: "草靶被扎得千疮百孔，空气里有汗和木屑的味道。", action: "training", actionText: "E  锻炼 · 提升生命与法力上限" },
-    spring: { title: "温泉", keeper: "", keeperCls: "", theme: "spring", wall: "#44505a", floor: "#7f8f96",
+    spring: { title: "温泉", keeper: "", keeperCls: "", theme: "spring", wall: "#34404a", floor: "#60707a",
       entrance: "热气氤氲，水面上漂着几片温热的浮叶。", action: "spring", actionText: "E  泡温泉 · 全恢复并获得斗志" },
-    studio: { title: "游戏公司", keeper: "露娜", keeperCls: "mage", theme: "studio", wall: "#3a3d4e", floor: "#6b5c4e",
+    studio: { title: "游戏公司", keeper: "露娜", keeperCls: "mage", theme: "studio", wall: "#2e3040", floor: "#524a3e",
       entrance: "几台显示器亮着，白板上写满了下一部游戏的玩法草图。", action: "studio", actionText: "E  查看工作室与开发计划" },
-    goldenHall: { title: "黄金商馆", keeper: "罗伊", keeperCls: "rogue", theme: "golden", wall: "#5a4a2e", floor: "#a27a3e",
+    goldenHall: { title: "黄金商馆", keeper: "罗伊", keeperCls: "rogue", theme: "golden", wall: "#443826", floor: "#7c6032",
       entrance: "金碧辉煌。罗伊正在数一堆根本不存在的账。", action: "golden", actionText: "E  清点账目" },
-    starTower: { title: "星之塔", keeper: "露娜", keeperCls: "mage", theme: "startower", wall: "#2e3450", floor: "#4a4458",
+    starTower: { title: "星之塔", keeper: "露娜", keeperCls: "mage", theme: "startower", wall: "#232a3e", floor: "#383544",
       entrance: "塔内悬着一幅缓缓旋转的星图，星光落在肩上。", action: "starTower", actionText: "E  仰望星图" },
-    warehouse: { title: "仓库", keeper: "", keeperCls: "", theme: "warehouse", wall: "#53483a", floor: "#8a6b42",
+    warehouse: { title: "仓库", keeper: "", keeperCls: "", theme: "warehouse", wall: "#3e362c", floor: "#685234",
       entrance: "木箱码得整整齐齐，空气里有干草和旧木头的味道。", action: "warehouse", actionText: "E  查看储物情况" }
   };
 
   // 每栋建筑的室内装潢（墙体材质 / 地面 / 窗位 / 柜台 / 灯 / 环境粒子 / 常驻人影）
   const INTERIOR_DECOR = {
     inn: { wallStyle: "wood", floorStyle: "plank", window: "left", counter: "wood", lamp: "lamp", ceiling: "beam", ambient: "dust", guests: 1 },
-    shop: { wallStyle: "wood", floorStyle: "plank", window: "left", counter: "wood", lamp: "lamp", ceiling: "beam", ambient: "dust", guests: 0 },
+    shop: { wallStyle: "wood", floorStyle: "plank", window: "none", counter: "wood", lamp: "lamp", ceiling: "beam", ambient: "dust", guests: 0 },
     forge: { wallStyle: "stone", floorStyle: "stone", window: "right", counter: "metal", lamp: "torch", ceiling: "none", ambient: "sparks", guests: 0 },
-    potion: { wallStyle: "stone", floorStyle: "stone", window: "right", counter: "wood", lamp: "lamp", ceiling: "none", ambient: "smoke", guests: 0 },
+    potion: { wallStyle: "stone", floorStyle: "stone", window: "none", counter: "wood", lamp: "lamp", ceiling: "none", ambient: "smoke", guests: 0 },
     bakery: { wallStyle: "plaster", floorStyle: "tile", window: "left", counter: "wood", lamp: "lamp", ceiling: "beam", ambient: "dust", guests: 0 },
     farm: { wallStyle: "wood", floorStyle: "dirt", window: "right", counter: "wood", lamp: "torch", ceiling: "beam", ambient: "flies", guests: 0 },
     guild: { wallStyle: "wood", floorStyle: "plank", window: "none", counter: "wood", lamp: "lamp", ceiling: "beam", ambient: "dust", guests: 2 },
     library: { wallStyle: "wood", floorStyle: "plank", window: "none", counter: "wood", lamp: "candle", ceiling: "none", ambient: "dust", guests: 1 },
     training: { wallStyle: "stone", floorStyle: "dirt", window: "right", counter: "none", lamp: "torch", ceiling: "none", ambient: "dust", guests: 0 },
     spring: { wallStyle: "stone", floorStyle: "water", window: "none", counter: "none", lamp: "none", ceiling: "none", ambient: "steam", guests: 0 },
-    studio: { wallStyle: "plaster", floorStyle: "plank", window: "left", counter: "wood", lamp: "lamp", ceiling: "none", ambient: "dust", guests: 1 },
+    studio: { wallStyle: "plaster", floorStyle: "plank", window: "none", counter: "wood", lamp: "lamp", ceiling: "none", ambient: "dust", guests: 1 },
     golden: { wallStyle: "stone", floorStyle: "carpet", window: "none", counter: "gold", lamp: "chandelier", ceiling: "vault", ambient: "gold", guests: 0 },
     startower: { wallStyle: "star", floorStyle: "stone", window: "none", counter: "stone", lamp: "none", ceiling: "none", ambient: "stars", guests: 0 },
-    warehouse: { wallStyle: "wood", floorStyle: "dirt", window: "right", counter: "wood", lamp: "torch", ceiling: "beam", ambient: "flies", guests: 0 }
+    warehouse: { wallStyle: "wood", floorStyle: "dirt", window: "none", counter: "wood", lamp: "torch", ceiling: "beam", ambient: "flies", guests: 0 }
   };
 
   const RANKS = [
@@ -1188,6 +1242,27 @@
     ] }
   ];
 
+  // ---------------------------------------------------------------------
+  //  猎人外观表：公会冒险者 / 镇民 NPC 与主角共用同一套「骨骼 + 20×30 模型」，
+  //  只替换发型、服装、武器与配色；肩甲、胸带、腰包由统一的猎装层程序化叠加。
+  // ---------------------------------------------------------------------
+  const ADV_LOOKS = {
+    sword: { hair: "spiky", outfit: "plate", weapon: "sword", sleeve: "long", pauldron: true, H: "#3a2a24", h: "#241812", A: "#8a3a36", a: "#5e2a28", M: "#c9ccd6", m: "#9aa4b0", P: "#3a3f4a", p: "#2a2e36", F: "#2a2220", X: "#ff8a7a" },
+    mage: { hair: "long", hat: "hood", outfit: "robe", weapon: "staff", sleeve: "long", orb: "#8f8ff0", H: "#4a3226", h: "#2e1e16", A: "#4a3a7a", a: "#362a5c", P: "#4a3a7a", p: "#362a5c", F: "#2a1e4a", X: "#b9b9ff" },
+    rogue: { hair: "short", outfit: "coat", weapon: "dagger", sleeve: "long", coat: true, scarf: "#5fb27e", H: "#4a3226", h: "#2e1e16", A: "#3a5a44", a: "#2a4232", P: "#2a3230", p: "#1e2624", F: "#241c14", X: "#7fdc9a" },
+    archer: { hair: "ponytail", outfit: "tunic", weapon: "bow", sleeve: "long", H: "#6a4a2e", h: "#46301c", A: "#6a5a38", a: "#4e4228", B: "#8a5a34", P: "#4a4232", p: "#363026", F: "#2a2220", X: "#ffd07a" }
+  };
+  // 镇民 NPC：在同款猎人模型上保留各自的发色 / 服饰 / 职业武器
+  const NPC_HUNTER_LOOKS = {
+    liya: { ...ADV_LOOKS.sword, hair: "ponytail", H: "#e8c87a", h: "#b98d3e", A: "#3f5a8a", a: "#2c4066", M: "#d8e2ea", X: "#8fd0ff" },
+    mina: { ...ADV_LOOKS.mage, hair: "long", H: "#c9b8f0", h: "#8f7ac8", orb: "#b48cff", X: "#b48cff" },
+    luoyi: { ...ADV_LOOKS.rogue, hair: "short", H: "#6a4a2e", h: "#46301c", scarf: "#8fdc7a", A: "#3a5a3a", a: "#28422a", X: "#8fdc7a" },
+    daila: { ...ADV_LOOKS.archer, hair: "buns", H: "#a85a3a", h: "#7a3a24", A: "#7a4a3a", a: "#5a3226", X: "#ffcf5a" },
+    gus: { ...ADV_LOOKS.sword, hair: null, beard: true, outfit: "vest", weapon: "hammer", M: "#8a8f96", m: "#666c74", A: "#5a4a3a", a: "#3e3226", P: "#4a423a", X: "#ff8a3c", H: "#9a9a9a", h: "#6a6a6a" },
+    pop: { ...ADV_LOOKS.rogue, hair: null, hat: "hood", outfit: "vest", weapon: "dagger", S: "#8fbf5a", s: "#649436", H: "#3a5a2a", h: "#243c18", A: "#6a4a2a", a: "#4a3218", X: "#ffd75a" },
+    luna: { ...ADV_LOOKS.rogue, hair: "bob", H: "#3a3a4a", h: "#242432", outfit: "coat", weapon: null, scarf: null, glasses: true, A: "#3a3a5a", a: "#28283e", P: "#2a2a3a", X: "#8fd0ff" }
+  };
+
   // 婚礼风格与誓言（AutoClaw 城建扩展）
   const WEDDING_STYLES = [
     { id: "star", name: "星空婚礼", desc: "星光与誓言交织的夜晚", tint: "rgba(30,28,80,0.32)", particle: "star" },
@@ -1204,10 +1279,11 @@
 
   // 每日小事件：onNewDay 时约 55% 概率触发一条，当天生效
   const TOWN_EVENTS = [
-    { id: "market", name: "赶集日", desc: "今天的顾客特别慷慨（购买意愿 +10%）", mods: { buy: 0.1 } },
+    { id: "market", name: "赶集日", desc: "今天的顾客特别慷慨（购买意愿 +10%）", mods: { buy: 0.1 }, festival: true },
     { id: "rain", name: "阴雨天", desc: "街上行人变少（客流 -25%），但冒险者收获更好", mods: { rate: 1.25, loot: 1 } },
-    { id: "harvest", name: "丰收祭", desc: "农田与面包房今天格外多产", mods: { farm: 2, bakery: 1 } },
-    { id: "caravan", name: "商队来访", desc: "今天出售的商品能多卖两成", mods: { price: 1.2 } }
+    { id: "harvest", name: "丰收祭", desc: "农田与面包房今天格外多产", mods: { farm: 2, bakery: 1 }, festival: true },
+    { id: "caravan", name: "商队来访", desc: "今天出售的商品能多卖两成", mods: { price: 1.2 } },
+    { id: "lantern", name: "灯会", desc: "入夜后街上灯笼全亮，连顾客的脚步都慢了下来", mods: {}, festival: true }
   ];
 
   // 城镇志：一次性里程碑与奖励（自动达成）
@@ -1285,6 +1361,7 @@
       salesStreak: 0,
       questsDone: 0,
       quest: { id: "kill", name: "清剿怪物", text: "击杀 %n 只怪物", need: 10, have: 0, gold: 70, pop: 2 },
+      legend: { year: GUARD_START_YEAR, cycle: 1, completed: false, introShown: false },
       inventory: [],
       shelf: [],
       hero: { level: 1, xp: 0, cls: "base", awaken: false, bossSkills: [] },
@@ -1339,6 +1416,7 @@
     const maxHp = Math.round((100 + training * 5) * cls.hp);
     const maxMp = Math.round(50 * cls.mp);
     return {
+      focus: { v: 0, ult: 0 },
       x: 690,
       y: 390,
       w: 28,
@@ -1347,7 +1425,6 @@
       vy: 0,
       dir: 1,
       z: 0,                       // 纵深位置：0 = 场地中线，负 = 更远（上），正 = 更近（下）
-      climb: true,                // 玩家可以踩着矮台阶攀爬，且不会被台阶侧面卡住
       onGround: false,
       hp: maxHp,
       maxHp,
@@ -1397,9 +1474,10 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   function beastXpNeed(beast) { return 20 + 10 * beast.level; }
 
   function gainHeroXp(amount) {
-    if (game.hero.level >= 20) return;
+    if (game.hero.level >= HERO_LEVEL_CAP) return;
+    const wasUnlocked = advanceUnlocked();
     game.hero.xp += Math.max(0, Math.round(amount));
-    while (game.hero.level < 20 && game.hero.xp >= heroXpNeed()) {
+    while (game.hero.level < HERO_LEVEL_CAP && game.hero.xp >= heroXpNeed()) {
       game.hero.xp -= heroXpNeed();
       game.hero.level++;
       applyTraining();
@@ -1413,6 +1491,14 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       addFloater(game.player.x, game.player.y - 26, `Lv.${game.hero.level}！`, "#ffd75a", 20);
       addMessage(`★ 角色升至 Lv.${game.hero.level}！生命法力全回复，额外获得 ${bonus} 金币。`, "rare");
       playSound("upgrade");
+    }
+    // 跨进转职等级：醒目提示，免得玩家不知道能转职
+    if (!wasUnlocked && advanceUnlocked()) {
+      const opts = advanceOptions();
+      const names = opts.map(o => o.name).join(" / ");
+      addMessage(`★ 已达到 Lv.${game.hero.level}！可以转职为「${names}」了——按 V 打开「职业」页，或到冒险者公会办理。${opts.some(o => !o.ready) ? "（攒够金币即可完成转职）" : ""}`, "rare");
+      game.banner = { text: `转职解锁 · ${names}`, t: 2.2, maxT: 2.2, color: "#ffd75a", big: true };
+      playSound("rare");
     }
     panelDirty = true;
   }
@@ -1523,7 +1609,22 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       enterDungeon,
       enterBuilding: id => enterBuilding(id),
       exitBuilding: () => exitBuilding(),
+      openDialogue: id => openNpcDialogue(NPC_DEFS.find(npc => npc.id === id)),
       gateSpot: siteById("gate")?.spot
+    };
+    // 45° 斜俯视地牢桥（iso-dungeon.js）：只暴露既有能力，数值 / 掉落 / 存档全部沿用本文件
+    window.MDIsoBridge = {
+      game, keys, ISO, isoProject, BW, BH,
+      snap, rect, text, measure, plate, bar, blob, box, lightPool, iconCoin,
+      drawPlayer, drawEnemy, drawDrop, drawWorldParticles, drawGuardAura,
+      addMessage, addFloater, burst, shake, playSound, fxAt, vfxSpawn,
+      hitEnemy, hurtPlayer, pickupDrop, createEnemy, normalizeEnemyArmor,
+      attackBase, weaponPierce, gearTotals, heroClass, activeWeapon, equippedBossWeapon,
+      addCombo, gainHeroXp, earnPopularity, questProgress, rollItem, rollEquip,
+      returnTown, bossForRound, BOSSES, DUNGEON_THEMES, ARMOR_TYPES, moves: MOVES,
+      clamp, rand, randi, isNight, currentRoom,
+      uid: () => uid++,
+      refreshPanel: () => { panelDirty = true; renderSidePanel(); }
     };
     renderSidePanel();
     updateExternalUI();
@@ -1537,6 +1638,19 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) event.preventDefault();
       keys[key] = true;
       if (event.repeat) return;
+      // 对话覆盖层优先接管输入：E / 空格 / Enter 推进，Esc 结束，其余按键吞掉
+      if (game.dialogue) {
+        if (key === "e" || key === " " || key === "enter") { event.preventDefault(); advanceDialogue(); return; }
+        if (key === "escape") { closeDialogue(); return; }
+        return;
+      }
+      if (game.mode === "ending") {
+        event.preventDefault();
+        if (key === "enter" || key === " " || key === "escape") handleEndingKey();
+        return;
+      }
+      if (key === "r" && game.mode === "dungeon" && !game.paused && !game.helpOpen && !game.battle && !window.MDIso?.isActive()) releaseUlt();
+      if (key === "b") toggleTheater();
       if (key === "escape") {
         if (game.town.placing) { game.town.placing = null; panelDirty = true; playSound("close"); return; }
         if (game.helpOpen) { game.helpOpen = false; playSound("close"); }
@@ -1577,6 +1691,12 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         if (key === "6") battleAction("flee");
         return;
       }
+      // 斜俯视地牢：战斗输入交给新系统（八方向攻击 / 闪避 / 技能），不再走横版连招；
+      // 背包 / 伙伴 / 职业等面板键仍由下方原有逻辑处理
+      if (window.MDIso?.isActive() && ["j", "k", "l", "u", "o", "e", "c", "q", "shift", " "].includes(key)) {
+        window.MDIso.onKey(key);
+        return;
+      }
       if (key === "j") basicAttack();
       if (key === "shift") tryDodge();
       if (key === "k") castSkill("k");
@@ -1587,6 +1707,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       if (key === "e") interact();
       if (key === "i") togglePanel("inventory");
       if (key === "p") togglePanel("beasts");
+      if (key === "v") togglePanel("career");
       if (key === "b") togglePanel("build");
       if (key === "1") usePotion("heal");
       if (key === "2") usePotion("mana");
@@ -1670,6 +1791,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       const soundBtn = document.getElementById("soundBtn");
       if (soundBtn) soundBtn.textContent = "音效/配乐：关";
     }
+    document.getElementById("theaterBtn")?.addEventListener("click", toggleTheater);
     document.getElementById("startBtn")?.addEventListener("click", () => startGame(false));
     document.getElementById("newGameBtn")?.addEventListener("click", () => startGame(true));
     window.addEventListener("pagehide", saveGame);
@@ -1680,12 +1802,19 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
 
   function startGame(forceNew) {
     unlockAudio();
+    const prevLegend = game?.legend ? { ...game.legend } : null;
     if (forceNew || (game.hadSave && !game.storageOK)) {
       if (forceNew && game.hadSave && !window.confirm("确定开始新游戏吗？现有本地存档将被覆盖。")) return;
       game = defaultGame();
+      if (prevLegend?.completed) game.legend.cycle = Math.min(99, (prevLegend.cycle || 1) + 1);
       game.mode = "town";
       game.hadSave = false;
-      addMessage("新的冒险开始了！先去东侧地下城看看吧。", "info");
+      addMessage(
+        game.legend.cycle > 1
+          ? `第 ${game.legend.cycle} 次轮回。新的守护者推开了星落镇的门。`
+          : "新的冒险开始了！先去东侧地下城看看吧。",
+        game.legend.cycle > 1 ? "rare" : "info"
+      );
       // 新游戏后重新接入扩展模块（docs/扩展模块说明.md 第六节第 1 条）
       window.dispatchEvent(new CustomEvent("dungeon-game-ready", { detail: { canvas, game } }));
     } else {
@@ -1696,6 +1825,13 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         game.player.y = 390;
       }
     }
+    if (!game.legend) game.legend = { year: GUARD_START_YEAR, cycle: 1, completed: false, introShown: false };
+    if (!game.legend.introShown) {
+      game.legend.introShown = true;
+      addMessage(`三百年之约，还剩 ${Math.max(0, GUARD_END_YEAR - game.legend.year)} 年。`, "rare");
+      addMessage("镇上的人都很好。好到你几乎忘了，自己是被留下来守门的。", "info");
+      addMessage("你偶尔会梦见更早的星落镇——梦见自己已经在这里站了很久。", "info");
+    }
     const startScreen = document.getElementById("startScreen");
     if (startScreen) startScreen.hidden = true;
     if (!game.town.hotItems?.length) rollHotItems();
@@ -1704,6 +1840,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     game.panelOpen = true;
     panelDirty = true;
     playSound("start");
+    if (game.legend.year >= GUARD_END_YEAR && !game.legend.completed) startEnding();
   }
 
   function loop(timestamp) {
@@ -1719,7 +1856,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         accumulator -= step;
         continue;
       }
-      if (!game.paused && !game.helpOpen && game.mode !== "title" && game.mode !== "dead" && !game.wedding) update(step);
+      if (!game.paused && !game.helpOpen && game.mode !== "title" && game.mode !== "dead" && !game.wedding && !game.dialogue) update(step);
       else {
         game.time += step;
         if (game.wedding) { updateWedding(step); updateParticles(step); }
@@ -1734,6 +1871,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
 
   function update(dt) {
     game.time += dt;
+    if (game.mode === "ending") { updateEnding(dt); return; }
     if (game.player.hp > 0 && game.player.hp <= game.player.maxHp * 0.3 && game.mode !== "title") {
       game.heartbeatTimer = (game.heartbeatTimer || 0) - dt;
       if (game.heartbeatTimer <= 0) { game.heartbeatTimer = 1.15; playSound("lowhp"); }
@@ -1760,6 +1898,18 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const wdt = dt * (game.slowmo > 0 ? SLOWMO_SCALE : 1);
     updateParticles(wdt);
     if (game.mode === "dungeon") { updateFx(wdt); updateHazards(wdt); }
+    // 45° 斜俯视地牢：由 iso-dungeon.js 接管移动 / 战斗 / 房间推进；横版物理与旧连招不参与
+    if (game.mode === "dungeon" && window.MDIso?.isActive()) {
+      game.cameraX = 0;
+      game.cameraY = 0;
+      window.MDIso.update(wdt);
+      saveClock += dt;
+      if (saveClock >= 5) {
+        saveClock = 0;
+        saveGame();
+      }
+      return;
+    }
     if (game.battle) {
       updateBeastBattle(dt);
       updateCamera();
@@ -1789,6 +1939,11 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     p.dodgeCd = Math.max(0, (p.dodgeCd || 0) - dt);
     p.comboTimer = Math.max(0, (p.comboTimer || 0) - dt);
     for (const k of ["k", "l", "u", "o"]) p.cds[k] = Math.max(0, (p.cds[k] || 0) - dt);
+    p.focus = p.focus || { v: 0, ult: 0 };
+    if (p.focus.ult > 0) p.focus.ult = Math.max(0, p.focus.ult - dt);
+    p.guard = game.mode === "dungeon" && !p.dead && !!keys.q && p.attackTimer <= 0;
+    if (p.guard && !p.guardHeld) p.guardT = game.time;
+    p.guardHeld = p.guard;
     for (let i = p.ghosts.length - 1; i >= 0; i--) {
       p.ghosts[i].life -= dt * 2.6;
       if (p.ghosts[i].life <= 0) p.ghosts.splice(i, 1);
@@ -1804,7 +1959,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const zMax = inDungeon ? DEPTH : inTown ? TOWN_FRONT : game.mode === "interior" ? INTERIOR_DEPTH : 0;
     const depthInput = zMax ? ((keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0)) : 0;
     if (zMax) {
-      if (depthInput && p.dodgeTimer <= 0 && !p.move) p.z = clamp((p.z || 0) + depthInput * 165 * dt, zMin, zMax);
+      if (depthInput && p.dodgeTimer <= 0 && !p.move) p.z = clamp((p.z || 0) + depthInput * 200 * dt, zMin, zMax);
       p.z = clamp(p.z || 0, zMin, zMax);
     } else p.z = 0;
     // 位移来源优先级：招式步进 > 翻滚 > 常规移动
@@ -1823,7 +1978,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
           u: clamp(1 - p.dodgeTimer / 0.28, 0, 1) });
       }
     } else {
-      p.vx = direction * (p.speed || 220);
+      p.vx = direction * (p.speed || 220) * (p.guard ? 0.55 : p.focus && p.focus.ult > 0 ? 1.12 : 1);
       if (direction) {
         p.dir = direction;
         p.runTime += dt * 10;
@@ -1872,36 +2027,34 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     return game.dungeon?.rooms[game.dungeon.room]?.platforms || [{ x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 }];
   }
 
-  // 台阶 / 浮动石块（带 step 标记或 h<=40 的矮台）只提供「可以落脚的面」：
-  // 会攀爬的角色能从侧面直接走进去、从下方穿过去，只有落到顶面时才会被接住。
-  // 旧写法把台阶当实心墙，角色站上台面后脑袋会撞进上一级台阶的方块里，
-  // 被判定成撞墙 → 在楼梯中段来回卡死，过不去也就进不了下一层。
-  const isShelf = platform => !!platform.step || platform.h <= 40;
-
+  // 地形碰撞：高台 / 中层台地是实心的，侧面会挡人，只能走楼梯或从低侧上去。
+  // 楼梯（带 dir 的 step）是单向坡道：顺着上升方向走近低端会自动抬脚，
+  // 反向或从侧面走过则直接穿过 —— 这样楼梯不会把地面战场切成两半，也不会卡住角色。
   function moveBody(body, dt, platforms, gravity = true) {
-    const wasGrounded = body.onGround;
-    const climbing = body.climb === true;
     let stepped = false;
     if (gravity) body.vy += GRAVITY * dt;
     body.x += body.vx * dt;
-    // 横向：实心台面照旧挡人；可攀爬的矮台只记下最近的一级台阶，稍后统一抬脚
     let stepTop = null;
     for (const platform of platforms) {
       if (!overlap(body, platform)) continue;
       const rise = body.y + body.h - platform.y;
-      if (climbing && isShelf(platform)) {
-        if (rise > 0 && rise <= STEP_UP && (wasGrounded || body.vy >= 0) && (stepTop === null || platform.y > stepTop)) stepTop = platform.y;
+      if (rise <= 0) continue;                     // 脚已在台面之上，不参与侧面碰撞
+      const stairDir = platform.dir || 0;
+      const canStep = body.vx !== 0 && platform.h <= 40 && rise <= STEP_UP &&
+        (!stairDir || Math.sign(body.vx) === stairDir);
+      if (canStep) {
+        // 矮台阶 / 低台：顺着低的一侧走上去（同一帧跨两级时取更高的那级）
+        if (stepTop === null || platform.y < stepTop) stepTop = platform.y;
         continue;
       }
-      // 自动上台阶：脚底与矮台面差不超过 STEP_UP 时直接抬脚踩上去（楼梯 / 上下层）
-      if (wasGrounded && platform.h <= 40 && rise > 0 && rise <= STEP_UP) {
-        body.y = platform.y - body.h;
-        body.vy = 0;
-        stepped = true;
-        continue;
-      }
+      // 楼梯是单向坡道：反向或从侧面走时直接穿过，不能把地面战场切成两半
+      if (platform.step) continue;
+      // 已经走过去的实心台面不再横向推人，避免上 / 下平台时被身后的台面挤住
+      if (body.vx > 0 && platform.x + platform.w <= body.x + 2) continue;
+      if (body.vx < 0 && platform.x >= body.x + body.w - 2) continue;
+      if (body.vx === 0) continue;                 // 垂直方向的碰撞交给下一步
       if (body.vx > 0) body.x = platform.x - body.w;
-      else if (body.vx < 0) body.x = platform.x + platform.w;
+      else body.x = platform.x + platform.w;
       body.vx = 0;
     }
     if (stepTop !== null) {
@@ -1914,8 +2067,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     body.onGround = false;
     for (const platform of platforms) {
       if (!overlap(body, platform)) continue;
-      if (climbing && isShelf(platform)) {
-        // 单向台面：只从上方落上去，下方走过 / 起跳都不会撞头或被顶起来
+      if (platform.step) {
+        // 楼梯单向：只有从上方落下来才接住，从下面 / 侧面走过不会被顶住
         if (body.vy > 0 && prevFeet <= platform.y + 2) {
           body.y = platform.y - body.h;
           body.vy = 0;
@@ -1981,6 +2134,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       return best;
     }
     if (game.mode === "dungeon") {
+      // 斜俯视地牢：门 / 宝箱 / 传送门的提示由新系统给出
+      if (game.dungeon?.iso && window.MDIso) return window.MDIso.prompt();
       if (Math.abs(centerX(game.player) - 65) < 90) return { text: "E  使用传送阵返回城市", action: "return" };
       const room = currentRoom();
       if (room?.wild?.active && Math.abs(centerX(game.player) - room.wild.x) < 75) {
@@ -2004,6 +2159,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (target.action === "enter") enterBuilding(target.site);
     if (target.action === "exitBuilding") exitBuilding();
     if (target.action === "interiorAction") runInteriorAction(target.sub || "main");
+    if (target.action === "career") togglePanel("career", true);
     if (target.action === "site") interactSite(target.site);
     if (target.action === "return") returnTown(false);
     if (target.action === "next") nextRoom();
@@ -2013,6 +2169,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       const npc = NPC_DEFS.find(entry => entry.id === target.npcId);
       refreshNpcChat(npc, "greet");
       togglePanel("npc", true);
+      openNpcDialogue(npc);
     }
   }
 
@@ -2040,6 +2197,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
 
   function enterDungeon() {
     unlockAudio();
+    // 新地牢：45° 斜俯视房间制，交给 iso-dungeon.js 接管（旧横版地牢保留为回退）
+    if (window.MDIso) { window.MDIso.enter(); panelDirty = true; return; }
     if (!game.dungeon?.active) {
       game.dungeon = createDungeon();
       game.stats.runs++;
@@ -2087,20 +2246,34 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const boss = bossForRound();
     const rooms = [];
     for (let i = 0; i < 3; i++) {
+      const platforms = pool[order[i]];
       const comp = ROOM_POOLS[i][Math.floor(rng() * ROOM_POOLS[i].length)];
       const count = 4 + Math.floor(rng() * 2) + (game.difficulty >= 3 ? 1 : 0);
+      // 怪物只刷在石阶右侧的空地，避免出生就卡在第一级台阶里
+      const firstStep = platforms.find(p => p.step);
+      const spawnStart = Math.max(420, (firstStep ? firstStep.x : 0) + 140);
+      const spawnSpan = 1450 - spawnStart;
       const specs = [];
       for (let k = 0; k < count; k++) {
         const type = comp[Math.floor(rng() * comp.length)];
         specs.push({
           type,
-          x: 420 + k * (900 / count) + rand(-35, 35),
+          x: spawnStart + (k + 0.5) * (spawnSpan / count) + rand(-25, 25),
           y: (type === "bat" || type === "ghost" || type === "imp") ? rand(560, 700) : ROOM_GROUND - 60,
-          z: rand(-DEPTH * 0.65, DEPTH * 0.65)
+          z: rand(-DEPTH, DEPTH) * 0.8
+        });
+      }
+      // 高层台地驻守一个远程怪：玩家必须走石阶上去才能解决它，让高低差真正参与战斗
+      const perch = platforms.find(p => p.perch);
+      if (perch) {
+        const type = i === 0 ? "imp" : "mage";
+        specs.push({
+          type, x: perch.x + perch.w - 56, y: perch.y - ENEMY_CONFIGS[type].h, z: 0,
+          perch: { x: perch.x + 8, x2: perch.x + perch.w - 8, y: perch.y }
         });
       }
       rooms.push({
-        platforms: pool[order[i]],
+        platforms,
         theme: Math.floor(rng() * DUNGEON_THEMES.length),
         specs, enemies: [], drops: [], started: false, cleared: false, announced: false,
         wild: Math.random() < 0.38 ? createWild(i) : null
@@ -2112,8 +2285,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     }
     const bossSpecs = [{ type: "boss", x: 1110, y: ROOM_GROUND - 130, z: 0, bossId: boss.id }];
     if (game.difficulty >= 3) {
-      bossSpecs.push({ type: "imp", x: 860, y: ROOM_GROUND - 320, z: -14 });
-      bossSpecs.push({ type: "ghost", x: 1360, y: ROOM_GROUND - 320, z: 14 });
+      bossSpecs.push({ type: "imp", x: 860, y: ROOM_GROUND - 320, z: -DEPTH * 0.7 });
+      bossSpecs.push({ type: "ghost", x: 1360, y: ROOM_GROUND - 320, z: DEPTH * 0.7 });
     }
     rooms.push({
       platforms: pool[order[3]],
@@ -2124,99 +2297,46 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
 
   // 楼梯：从 fromY 一层层升到 toY。dir=1 向右上升 / dir=-1 向左上升。
+  // 每级台阶记录 dir，碰撞时只有沿上升方向走近低端才允许自动抬脚。
   function stairFlight(x, fromY, toY, dir = 1, stepW = 26, stepH = 20) {
     const steps = Math.max(1, Math.round((fromY - toY) / stepH));
     const list = [];
     for (let i = 0; i < steps; i++) {
-      list.push({ x: dir > 0 ? x + i * stepW : x - (i + 1) * stepW, y: fromY - (i + 1) * stepH, w: stepW, h: stepH, step: true });
+      list.push({ x: dir > 0 ? x + i * stepW : x - (i + 1) * stepW, y: fromY - (i + 1) * stepH, w: stepW, h: stepH, step: true, dir });
     }
     return list;
   }
 
-  // 四张纵向大厅：底层是主战场（带纵深走位），上层是能爬上去的探索区
+  // 八张纵向大厅共用一套「可验证连通」的骨架：
+  //   地面 → 贴左墙的石阶 A → 中层台地 P1 → 石阶 B → 高层台地 P2（补给点 + 远程怪栖位）
+  // 石阶全部朝右上升，玩家从左边一路走上去；台面侧面是实心的，所以楼梯贴边架设，
+  // 不会把地面战场切成两半。可选的跳台离 P2 只有 60px 高 / 66px 远，正常跳跃即可到达。
   function dungeonLayouts() {
+    const hall = ({ base = 120, p1W = 520, p1Y = 780, p2W = 360, p2Y = 640, jump = true }) => {
+      const flightA = stairFlight(base, ROOM_GROUND, p1Y, 1);
+      const topA = flightA[flightA.length - 1];
+      const p1X = topA.x + topA.w;
+      const p1 = { x: p1X, y: p1Y, w: p1W, h: 22 };
+      const flightB = stairFlight(p1X + 40, p1Y, p2Y, 1);
+      const topB = flightB[flightB.length - 1];
+      const p2 = { x: topB.x + topB.w, y: p2Y, w: p2W, h: 22, loot: true, perch: true };
+      const list = [{ x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 }, ...flightA, p1, ...flightB, p2];
+      if (jump) {
+        list.push({ x: p2.x + p2W + 66, y: p2Y - 60, w: 150, h: 20, bonus: true });
+      } else {
+        list.push({ x: p1X + p1W - 150, y: p1Y - 70, w: 130, h: 20, bonus: true });
+      }
+      return list;
+    };
     return [
-      [
-        { x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 },
-        ...stairFlight(718, ROOM_GROUND, 780, 1),
-        { x: 900, y: 780, w: 500, h: 22 },
-        ...stairFlight(880, 780, 640, -1),
-        { x: 380, y: 640, w: 344, h: 22 },
-        { x: 130, y: 700, w: 190, h: 20 },
-        { x: 1180, y: 740, w: 200, h: 20 },
-        { x: 1260, y: 560, w: 180, h: 20 }
-      ],
-      [
-        { x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 },
-        ...stairFlight(1200, ROOM_GROUND, 780, -1),
-        { x: 700, y: 780, w: 318, h: 22 },
-        ...stairFlight(760, 780, 640, 1),
-        { x: 942, y: 640, w: 320, h: 22 },
-        { x: 200, y: 720, w: 190, h: 20 },
-        { x: 130, y: 560, w: 190, h: 20 },
-        { x: 1180, y: 470, w: 210, h: 20 }
-      ],
-      [
-        { x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 },
-        ...stairFlight(300, ROOM_GROUND, 780, 1),
-        { x: 482, y: 780, w: 420, h: 22 },
-        ...stairFlight(900, 780, 640, -1),
-        { x: 300, y: 640, w: 418, h: 22 },
-        { x: 1160, y: 740, w: 200, h: 20 },
-        { x: 1210, y: 580, w: 180, h: 20 },
-        { x: 980, y: 430, w: 200, h: 20 }
-      ],
-      [
-        { x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 },
-        ...stairFlight(650, ROOM_GROUND, 780, -1),
-        { x: 200, y: 780, w: 268, h: 22 },
-        ...stairFlight(924, ROOM_GROUND, 780, 1),
-        { x: 1106, y: 780, w: 300, h: 22 },
-        { x: 620, y: 700, w: 200, h: 20 },
-        { x: 860, y: 640, w: 180, h: 20 }
-      ],
-      // —— 轮换池追加：每轮从 8 张布局中不重复抽取，每关地图都不一样 ——
-      [
-        { x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 },
-        ...stairFlight(1050, ROOM_GROUND, 780, 1),
-        { x: 1230, y: 780, w: 300, h: 22 },
-        ...stairFlight(1330, 780, 620, -1),
-        { x: 900, y: 620, w: 340, h: 22 },
-        { x: 260, y: 730, w: 210, h: 20 },
-        { x: 480, y: 600, w: 180, h: 20 },
-        { x: 180, y: 480, w: 190, h: 20 }
-      ],
-      [
-        { x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 },
-        ...stairFlight(240, ROOM_GROUND, 800, 1),
-        { x: 420, y: 800, w: 380, h: 22 },
-        ...stairFlight(620, 800, 660, -1),
-        { x: 300, y: 660, w: 240, h: 22 },
-        { x: 980, y: 760, w: 220, h: 20 },
-        { x: 1180, y: 640, w: 200, h: 20 },
-        { x: 1000, y: 520, w: 190, h: 20 }
-      ],
-      [
-        { x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 },
-        ...stairFlight(1350, ROOM_GROUND, 760, -1),
-        { x: 940, y: 760, w: 330, h: 22 },
-        ...stairFlight(1080, 760, 640, 1),
-        { x: 1240, y: 640, w: 290, h: 22 },
-        { x: 700, y: 700, w: 200, h: 20 },
-        { x: 460, y: 580, w: 180, h: 20 },
-        { x: 240, y: 460, w: 170, h: 20 }
-      ],
-      [
-        { x: 0, y: ROOM_GROUND, w: ROOM_WIDTH, h: 80 },
-        ...stairFlight(520, ROOM_GROUND, 790, 1),
-        { x: 700, y: 790, w: 260, h: 22 },
-        ...stairFlight(880, ROOM_GROUND, 790, 1),
-        { x: 1040, y: 790, w: 280, h: 22 },
-        ...stairFlight(1160, 790, 640, 1),
-        { x: 1340, y: 640, w: 190, h: 22 },
-        { x: 380, y: 620, w: 200, h: 20 },
-        { x: 620, y: 500, w: 180, h: 20 }
-      ]
+      hall({ base: 120, p1W: 520, p1Y: 780, p2W: 360, p2Y: 640, jump: true }),
+      hall({ base: 320, p1W: 440, p1Y: 800, p2W: 420, p2Y: 660, jump: true }),
+      hall({ base: 180, p1W: 580, p1Y: 760, p2W: 340, p2Y: 620, jump: true }),
+      hall({ base: 420, p1W: 400, p1Y: 800, p2W: 400, p2Y: 640, jump: true }),
+      hall({ base: 150, p1W: 560, p1Y: 780, p2W: 400, p2Y: 640, jump: false }),
+      hall({ base: 260, p1W: 480, p1Y: 760, p2W: 380, p2Y: 620, jump: true }),
+      hall({ base: 360, p1W: 520, p1Y: 800, p2W: 320, p2Y: 660, jump: true }),
+      hall({ base: 200, p1W: 500, p1Y: 780, p2W: 440, p2Y: 640, jump: true })
     ];
   }
 
@@ -2276,6 +2396,10 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     game.cameraY = clamp(centerY(game.player) - H * 0.55, 0, ROOM_HEIGHT - H);
     const bossInfo = BOSSES.find(b => b.id === (room.specs.find(spec => spec.type === "boss")?.bossId || game.dungeon?.bossId)) || BOSSES[0];
     addMessage(index === 3 ? `⚠ Boss 房：${bossInfo.name}——${bossInfo.title}苏醒了！` : `进入地下城 ${index + 1} 号区域 · ${DUNGEON_THEMES[(room.theme ?? 0) % DUNGEON_THEMES.length].name}，清除怪物开启东侧大门。`, index === 3 ? "bad" : "info");
+    if (!room.perchHinted && room.specs?.some(spec => spec.perch)) {
+      room.perchHinted = true;
+      addMessage("高台上的远程怪物正在俯射——沿石阶爬上去，才能解决它。", "info");
+    }
     window.Story?.on?.("room", { index, night: isNight() });   // 剧情钩子：地牢分层台词 / 终章触发
   }
 
@@ -2316,19 +2440,20 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       game.gold += clearBonus;
       addMessage(`冒险公会发放了 ${clearBonus} 金币通关奖励，经验 +120。`, "gold");
     } else addMessage("返回星落镇。已探索的房间会保留，可以继续挑战。", "info");
+    if (advanceUnlocked()) addMessage(`你已达到可转职等级（${advanceOptions().map(o => o.name).join(" / ")}），按 V 或前往冒险者公会转职。`, "rare");
     window.Story?.on?.("returnTown", { completed });   // 剧情钩子：终章结局
     panelDirty = true;
     saveGame();
     playSound("portal");
   }
 
-  // 上层探索区放一点战利品，鼓励爬楼梯上下走
+  // 上层探索区放一点固定补给：只认布局里标记为 loot 的高层台地（保证爬得上去）
   function seedRoomLoot(room) {
-    const ledges = room.platforms.filter(p => p.y < ROOM_GROUND - 120 && p.w >= 150 && p.h <= 30);
-    if (!ledges.length) return;
-    const ledge = ledges[Math.floor(ledges.length / 2)];
-    room.drops.push({ id: uid++, kind: "gold", amount: randi(40, 80) + game.difficulty * 12, x: ledge.x + ledge.w * 0.5 - 8, y: ledge.y - 26, w: 16, h: 16, vx: 0, vy: 0, active: true });
-    room.drops.push({ id: uid++, kind: Math.random() < 0.6 ? "heal" : "mana", x: ledge.x + ledge.w * 0.5 + 20, y: ledge.y - 26, w: 16, h: 18, vx: 0, vy: 0, active: true });
+    const ledge = room.platforms.find(p => p.loot);
+    if (!ledge) return;
+    const x = ledge.x + ledge.w * 0.3;
+    room.drops.push({ id: uid++, kind: "gold", amount: randi(40, 80) + game.difficulty * 12, x, y: ledge.y - 26, w: 16, h: 16, vx: 0, vy: 0, active: true });
+    room.drops.push({ id: uid++, kind: Math.random() < 0.6 ? "heal" : "mana", x: x + 30, y: ledge.y - 26, w: 16, h: 18, vx: 0, vy: 0, active: true });
   }
 
   const ENEMY_CONFIGS = {
@@ -2358,7 +2483,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     }
     const armor = enemyArmorBase(type, scale);
     const enemy = {
-      id: uid++, type, x, y, w: c.w, h: c.h, vx: 0, vy: 0, z: clamp(z, -DEPTH, DEPTH),
+      id: uid++, type, x, y, w: c.w, h: c.h, vx: 0, vy: 0, z: clamp(z, -DEPTH, DEPTH), homeZ: clamp(z, -DEPTH, DEPTH),
       hp: Math.round(c.hp * scale), maxHp: Math.round(c.hp * scale),
       armor, armorMax: armor, armorType: c.armorType || "", armorBroken: false,
       damage: Math.round(c.damage * (1 + (game.difficulty - 1) * 0.12)),
@@ -2377,6 +2502,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       enemy.shootCd = rand(1.4, 2.6);
       enemy.shootEvery = type === "imp" ? 3.1 : 2.7;
     }
+    if (spec?.perch) enemy.perch = spec.perch;   // 高台栖位：不落地，只在台面范围内走动
     if (type === "ghost") enemy.phantom = true;
     return enemy;
   }
@@ -2400,13 +2526,15 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     for (const enemy of game.enemies) {
       if (!enemy.active) continue;
       enemy.hurt = Math.max(0, enemy.hurt - dt);
+      if (enemy.hitT > 0) enemy.hitT = Math.max(0, enemy.hitT - dt);
       enemy.phase += dt;
       // 状态：冰冻 / 硬直 / 燃烧
       if (enemy.frozen > 0) enemy.frozen -= dt;
       if (enemy.stun > 0) enemy.stun -= dt;
       if (enemy.burn > 0) tickBurn(enemy, dt);
       if (!enemy.active) continue;
-      if (enemy.type === "bat" || enemy.type === "ghost" || enemy.type === "imp") updateBat(enemy, dt);
+      if (enemy.perch) updatePerch(enemy, dt);
+      else if (enemy.type === "bat" || enemy.type === "ghost" || enemy.type === "imp") updateBat(enemy, dt);
       else if (enemy.type === "boss") updateBoss(enemy, dt);
       else if (enemy.type === "mage") updateCaster(enemy, dt);
       else updateWalker(enemy, dt);
@@ -2458,14 +2586,29 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     }
   }
 
+  // 纵深 AI（v2：让纵深真正可玩）：
+  // 敌人不再瞬间吸到玩家同一层。进入仇恨(x 范围)后才缓慢靠层；蓄力 / 硬直中冻结追层，
+  // 给玩家「看到前摇 → 换层闪避」的窗口；脱战则慢慢回到自己的出生层，保留房间的层次结构。
+  function alignDepthToPlayer(enemy, dt, speed, aggroRange = 460, freeze = false) {
+    if (freeze || enemy.frozen > 0 || enemy.stun > 0) return;
+    const p = game.player;
+    const cur = enemy.z || 0;
+    if (Math.abs(centerX(p) - centerX(enemy)) < aggroRange) {
+      const delta = (p.z || 0) - cur;
+      if (Math.abs(delta) > 2) enemy.z = clamp(cur + Math.sign(delta) * Math.min(Math.abs(delta), speed * dt), -DEPTH, DEPTH);
+    } else if (enemy.homeZ !== undefined) {
+      const hd = enemy.homeZ - cur;
+      if (Math.abs(hd) > 2) enemy.z = clamp(cur + Math.sign(hd) * Math.min(Math.abs(hd), 16 * dt), -DEPTH, DEPTH);
+    }
+  }
+
   function updateWalker(enemy, dt) {
     const p = game.player;
     const distance = centerX(p) - centerX(enemy);
     enemy.dir = distance >= 0 ? 1 : -1;
-    // 纵深对齐：先斜着靠到玩家所在的那一层再出手，没对齐就打不中
+    // 纵深：缓慢靠层；蓄力中冻结追层，给玩家「看到前摇 → 换层闪避」的窗口
+    alignDepthToPlayer(enemy, dt, enemy.type === "slime" ? 16 : enemy.type === "golem" ? 18 : 24, 460, enemy.telegraph > 0);
     const depthDelta = (p.z || 0) - (enemy.z || 0);
-    const depthSpeed = enemy.type === "slime" ? 34 : 62;
-    if (Math.abs(depthDelta) > 2) enemy.z = clamp((enemy.z || 0) + Math.sign(depthDelta) * Math.min(Math.abs(depthDelta), depthSpeed * dt), -DEPTH, DEPTH);
     if (enemy.frozen > 0 || enemy.stun > 0) {
       enemy.vx = 0;
     } else if (enemy.type === "slime") {
@@ -2543,8 +2686,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const dx = centerX(p) - centerX(enemy);
     const dy = centerY(p) - centerY(enemy);
     enemy.dir = dx >= 0 ? 1 : -1;
+    alignDepthToPlayer(enemy, dt, 20, 500, false);
     const depthDelta = (p.z || 0) - (enemy.z || 0);
-    if (Math.abs(depthDelta) > 2) enemy.z = clamp((enemy.z || 0) + Math.sign(depthDelta) * Math.min(Math.abs(depthDelta), 50 * dt), -DEPTH, DEPTH);
     if (Math.abs(dx) < 500) {
       enemy.vx = clamp(dx * 1.2, -enemy.speed * 1.6, enemy.speed * 1.6);
       enemy.x += enemy.vx * dt;
@@ -2570,8 +2713,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const p = game.player;
     const distance = centerX(p) - centerX(enemy);
     enemy.dir = distance >= 0 ? 1 : -1;
+    alignDepthToPlayer(enemy, dt, 10, 520, enemy.telegraph > 0);
     const depthDelta = (p.z || 0) - (enemy.z || 0);
-    if (Math.abs(depthDelta) > 2) enemy.z = clamp((enemy.z || 0) + Math.sign(depthDelta) * Math.min(Math.abs(depthDelta), 48 * dt), -DEPTH, DEPTH);
     enemy.attackCd -= dt;
     if (enemy.telegraph > 0) {
       enemy.telegraph -= dt;
@@ -2589,6 +2732,28 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     moveBody(enemy, dt, currentPlatforms());
     enemyLanding(enemy, fallV);
     enemyBounds(enemy);
+  }
+
+  // 高台远程怪：钉在台面上走位与施法，不会掉下去；玩家只能爬石阶上来处理它
+  function updatePerch(enemy, dt) {
+    const p = game.player;
+    const perch = enemy.perch;
+    enemy.y = perch.y - enemy.h;
+    enemy.vy = 0;
+    enemy.onGround = true;
+    const distance = centerX(p) - centerX(enemy);
+    enemy.dir = distance >= 0 ? 1 : -1;
+    const depthDelta = (p.z || 0) - (enemy.z || 0);
+    if (Math.abs(depthDelta) > 2) enemy.z = clamp((enemy.z || 0) + Math.sign(depthDelta) * Math.min(Math.abs(depthDelta), 70 * dt), -DEPTH, DEPTH);
+    enemy.x = clamp(enemy.x + Math.sign(distance) * Math.min(Math.abs(distance), enemy.speed * 0.7 * dt), perch.x, Math.max(perch.x, perch.x2 - enemy.w));
+    enemy.attackCd -= dt;
+    if (enemy.telegraph > 0) {
+      enemy.telegraph -= dt;
+      if (enemy.telegraph <= 0) spawnEnemyShot(enemy, { speed: 300 });
+    } else if (enemy.attackCd <= 0 && Math.abs(distance) < 620 && Math.abs(depthDelta) <= DEPTH_REACH * 1.8) {
+      enemy.attackCd = enemy.shootEvery || 2.7;
+      enemy.telegraph = 0.42;
+    }
   }
 
   // 敌方弹体：伤害玩家，可用走位 / 纵深错层躲避
@@ -2629,8 +2794,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const p = game.player;
     const dx = centerX(p) - centerX(enemy);
     enemy.dir = dx >= 0 ? 1 : -1;
+    alignDepthToPlayer(enemy, dt, 32, 760, enemy.telegraph > 0 || enemy.chargeTimer > 0);
     const depthDelta = (p.z || 0) - (enemy.z || 0);
-    if (Math.abs(depthDelta) > 2) enemy.z = clamp((enemy.z || 0) + Math.sign(depthDelta) * Math.min(Math.abs(depthDelta), 42 * dt), -DEPTH, DEPTH);
     const enraged = enemy.hp < enemy.maxHp / 2;
     enemy.attackCd -= dt;
     if (enemy.chargeTimer > 0) {
@@ -2745,9 +2910,9 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         hurtPlayer(18 + game.difficulty * 2, centerX(rock));
         rock.active = false;
       }
-      if (rock.y + rock.h >= 460) {
+      if (rock.y + rock.h >= ROOM_GROUND) {
         rock.active = false;
-        burst(rock.x + 14, 448, "#a58a78", 9);
+        burst(rock.x + 14, ROOM_GROUND - 6, "#a58a78", 9);
         game.screenShake = 5;
         playSound("hit");
       }
@@ -2774,9 +2939,9 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       vfxSpawn("impact_burst", centerX(enemy), centerY(enemy), { scale: 1.5 });
       game.flashWhite = 0.25;
       game.slowmo = Math.max(game.slowmo, 0.6);
-      game.hitStop = Math.max(game.hitStop, 0.15);
+      game.hitStop = Math.max(game.hitStop, 0.15 * FX_COMFORT.hitStop);
       game.zoom = 0.08;
-    } else game.hitStop = Math.max(game.hitStop, 0.06);
+    } else game.hitStop = Math.max(game.hitStop, 0.06 * FX_COMFORT.hitStop);
     const room = currentRoom();
     if (room && !room.cleared && room.started && room.enemies.every(e => !e.active)) {
       game.slowmo = Math.max(game.slowmo, 0.4);
@@ -2918,15 +3083,25 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     // 完美闪避窗口：不受伤，触发子弹时间
     if (p.perfect > 0 && game.mode === "dungeon") { perfectDodge(sourceX); return; }
     if (p.invuln > 0 || p.dead || game.mode !== "dungeon") return;
+    // 守式：持盾格挡大幅减伤并积攒 FOCUS；刚举盾 0.25s 内触发完美守式（参考《月瘴症》守式姿态）
+    if (p.guard) {
+      if (game.time - (p.guardT || 0) < 0.25) { perfectGuard(sourceX); return; }
+      p.focus = p.focus || { v: 0, ult: 0 };
+      p.focus.v = Math.min(100, p.focus.v + 8);
+      addFloater(p.x, p.y - 20, "守式", "#9fd6ea", 13);
+      vfxSpawn("deflect_spark", centerX(p), centerY(p));
+      game.screenShake = Math.max(game.screenShake, 3);
+    }
     const armored = p.armor > 0;
     const gear = gearTotals();
-    const reduction = Math.min(0.62, ARMORS[game.armorTier].reduction + (game.armorPlus || 0) * 0.015 + gear.red);
+    let reduction = Math.min(0.62, ARMORS[game.armorTier].reduction + (game.armorPlus || 0) * 0.015 + gear.red);
+    if (p.guard) reduction = Math.min(0.85, reduction + 0.45);
     const actual = Math.max(1, Math.round(amount * (1 - reduction) * (armored ? 0.45 : 1)));
     p.hp -= actual;
     p.invuln = 0.65;
     const roomCombat = currentRoom()?.combat;
     if (game.mode === "dungeon" && roomCombat) roomCombat.hits = (roomCombat.hits || 0) + 1;
-    if (!armored) {
+    if (!armored && !p.guard) {
       p.vx = centerX(p) < sourceX ? -220 : 220;
       p.vy = -210;
       game.screenShake = Math.max(game.screenShake, 8);
@@ -2993,8 +3168,11 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   // 角色外观：换上碎甲战锤时，交给 HeroAnim 一个带锤子外观的职业副本。
   function heroLookClass() {
     const cls = heroClass();
-    if (game.weaponKind === "breaker" && game.breakerOwned && window.HeroAnim?.withWeapon) {
-      try { return window.HeroAnim.withWeapon(cls, "hammer"); } catch (error) { return cls; }
+    if (game.weaponKind === "breaker" && game.breakerOwned) {
+      if (window.HeroAnim?.withWeapon) {
+        try { return window.HeroAnim.withWeapon(cls, "hammer"); } catch (error) { /* 回退到手绘锤子 */ }
+      }
+      return { ...cls, look: { ...cls.look, weapon: "hammer" } };
     }
     return cls;
   }
@@ -3207,7 +3385,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (step.flash) game.flashWhite = Math.max(game.flashWhite, step.flash);
     if (step.slow) game.slowmo = Math.max(game.slowmo, step.slow);
     if (step.zoom) game.zoom = Math.max(game.zoom, step.zoom);
-    if (step.stop && step.stop >= 0.1) game.hitStop = Math.max(game.hitStop, step.stop * 0.6);
+    if (step.stop && step.stop >= 0.1) game.hitStop = Math.max(game.hitStop, step.stop * 0.6 * FX_COMFORT.hitStop);
     // 带命中的招式由 execHit 逐次命中时生成特效；这里只补「没有判定」的纯表现特效，避免同一下攻击叠两层刀光
     if (step.fx && !step.hit && !step.land) for (const f of step.fx) spawnFx(p, f);
     if (step.trail && p.move) ghostTrail(p, p.move);
@@ -3291,9 +3469,12 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       broke = enemy.armor <= 0;
     }
     const vulnerable = enemy.armorBroken ? 1.12 : 1;
-    const actual = Math.max(1, Math.round(dmg * mult * (1 - reduction) * vulnerable));
+    const ultMult = game.player.focus && game.player.focus.ult > 0 ? 1.3 : 1;   // 究极解放：伤害 ×1.3
+    const actual = Math.max(1, Math.round(dmg * mult * ultMult * (1 - reduction) * vulnerable));
     enemy.hp -= actual;
     enemy.hurt = 0.12;
+    enemy.hitDir = dir || 1;      // 受击方向偏移（纯渲染）
+    enemy.hitT = 0.16;
     enemy.stun = Math.max(enemy.stun || 0, o.stop ? 0.3 : 0.14);
     if (broke) {
       const who = enemy.type === "boss" ? (enemy.bossName || BOSSES.find(b => b.id === enemy.bossId)?.name || "Boss") : enemy.type === "skeleton" ? "骷髅兵" : enemy.type === "golem" ? "石卫兵" : "怪物";
@@ -3307,8 +3488,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       playSound("armorBreak");
       addMessage(`${who}的${armorName}被击碎，防御大幅下降！`, "good");
     }
-    // 命中往纵深方向推一点：被打的人会往后退半步，站位被推开
-    if (o.kb && Math.abs((enemy.z || 0) - (game.player.z || 0)) > 0.5) {
+    // 命中往纵深方向推一点：被打的人会往后退半步，站位被推开（斜俯视地牢用平面深度，不做这条推挤）
+    if (!game.dungeon?.iso && o.kb && Math.abs((enemy.z || 0) - (game.player.z || 0)) > 0.5) {
       const sign = Math.sign((enemy.z || 0) - (game.player.z || 0));
       enemy.z = clamp((enemy.z || 0) + sign * Math.min(10, o.kb * 0.05), -DEPTH, DEPTH);
     }
@@ -3320,6 +3501,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (o.freeze) enemy.frozen = Math.max(enemy.frozen || 0, o.freeze);
     if (o.burn) enemy.burn = Math.max(enemy.burn || 0, 2.5);
     addCombo();
+    gainFocus(o.crit ? 9 : 5);
     const hx = o.hx ?? centerX(enemy);
     const hy = o.hy ?? centerY(enemy);
     const color = o.elem === "ice" ? "#9fe8ff" : o.elem === "fire" ? "#ffb07a" : reduction > 0 ? "#c8d6e4" : o.crit ? "#ffd75a" : "#fff1a8";
@@ -3335,10 +3517,16 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       if (o.tex === "impact_burst") vfxSpawn("impact_burst", hx, hy);
       if (o.tex === "star_burst") vfxSpawn("star_burst", hx, hy, { scale: 0.9 });
       if (enemy.type === "boss") vfxSpawn("impact_ring", centerX(enemy), centerY(enemy), { scale: 1.2 });
+      // 暴击：金色冲击环 + 一帧半的微顿帧，强调「这一下很重」
+      if (o.crit) {
+        vfxSpawn("impact_ring", hx, hy, { scale: 1.25 });
+        game.hitStop = Math.max(game.hitStop, 0.025 * FX_COMFORT.hitStop);
+      }
     }
-    fxAt("flash", hx, hy, { r: o.crit ? 9 : 6, c: "#ffffff" });
-    if (o.stop) game.hitStop = Math.max(game.hitStop, o.stop);
+    fxAt("flash", hx, hy, { r: o.crit ? 9 : 6, c: "#fff3d6" });
+    if (o.stop) game.hitStop = Math.max(game.hitStop, o.stop * FX_COMFORT.hitStop);
     if (o.shake) shake(o.shake);
+    if (enemy.hp <= 0 && o.crit) game.zoom = Math.max(game.zoom, 0.04);   // 暴击终结：轻微拉近
     // 专属武器唯一被动 + 吸血：在命中结算末尾统一触发，避免重复计算
     const bw = equippedBossWeapon();
     if (bw && game.player.hp > 0) {
@@ -3373,7 +3561,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       addCombo();
       addFloater(centerX(enemy) - 12, enemy.y - 10, `撞墙 -${extra}`, "#ffcf5a", 14);
       shake(4);
-      game.hitStop = Math.max(game.hitStop, 0.03);
+      game.hitStop = Math.max(game.hitStop, 0.03 * FX_COMFORT.hitStop);
       if (enemy.hp <= 0) killEnemy(enemy, enemy.vx > 0 ? 1 : -1);
     }
   }
@@ -3435,6 +3623,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
 
   function perfectDodge(sourceX) {
     const p = game.player;
+    p.focus = p.focus || { v: 0, ult: 0 };
+    p.focus.v = Math.min(100, p.focus.v + 25);
     p.perfect = 0;
     p.invuln = Math.max(p.invuln, 0.4);
     game.slowmo = Math.max(game.slowmo, 0.7);
@@ -3469,6 +3659,57 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     p.x = clamp(centerX(target) - (toRight ? p.w + 26 : -26), 20, ROOM_WIDTH - p.w - 20);
     p.dir = toRight ? 1 : -1;
     vfxSpawn("deflect_spark", centerX(p), centerY(p));
+  }
+
+  // ---------- FOCUS 战斗底盘（参考《月瘴症 ALIONA》：攻式/守式/究极/回避） ----------
+  function gainFocus(n) {
+    const f = game.player.focus;
+    if (!f || f.ult > 0) return;
+    f.v = Math.min(100, f.v + n);
+  }
+  function releaseUlt() {
+    const p = game.player;
+    const f = p.focus;
+    if (!f || f.v < 100 || f.ult > 0) return;
+    f.v = 0;
+    f.ult = 6;
+    game.flashWhite = 0.35;
+    game.slowmo = 0.4;
+    game.zoom = 0.14;
+    game.banner = { text: `究极 · ${heroClass().name}`, t: 1.6, maxT: 1.6, color: "#ffd75a", big: true };
+    burst(centerX(p), centerY(p), "#ffd75a", 34);
+    vfxSpawn("witch_ring", centerX(p), centerY(p));
+    vfxSpawn("star_burst", centerX(p), centerY(p), { scale: 1.3 });
+    playSound("upgrade");
+    addMessage("FOCUS 满百——究极解放！6 秒内伤害 ×1.3、身法强化。", "rare");
+    panelDirty = true;
+  }
+  function perfectGuard(sourceX) {
+    const p = game.player;
+    p.focus = p.focus || { v: 0, ult: 0 };
+    p.focus.v = Math.min(100, p.focus.v + 25);
+    p.invuln = Math.max(p.invuln, 0.35);
+    game.slowmo = Math.max(game.slowmo, 0.45);
+    game.flashWhite = 0.18;
+    const roomCombat = currentRoom()?.combat;
+    if (roomCombat) roomCombat.perfects = (roomCombat.perfects || 0) + 1;
+    addFloater(p.x, p.y - 24, "完美守式！", "#ffe9a8", 16);
+    vfxSpawn("deflect_spark", sourceX > centerX(p) ? p.x + p.w : p.x, centerY(p), { scale: 1.3 });
+    playSound("armorBreak");
+    panelDirty = true;
+  }
+  function drawGuardAura(p) {
+    if (!p.guard || game.mode !== "dungeon") return;
+    lightPool(centerX(p), p.y + p.h - 1, 15, "#9fd6ea", 0.3);
+  }
+  function toggleTheater() {
+    const shell = document.getElementById("app");
+    if (!shell) return;
+    const on = shell.classList.toggle("theater");
+    const btn = document.getElementById("theaterBtn");
+    if (btn) btn.textContent = on ? "退出沉浸" : "沉浸模式";
+    window.dispatchEvent(new Event("resize"));
+    playSound("ui");
   }
 
   // ---------- 弹体（子弹 / 炮弹 / 法弹 / 火球 / 冰锥 / 念气球 / 星辉弹） ----------
@@ -3519,7 +3760,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       if (shot.kind === "fire") fxAt("flame", cx, cy - 10);
       vfxSpawn(shot.kind === "ki" ? "star_burst" : "impact_burst", cx, cy, { scale: shot.kind === "ki" ? 1.2 : 0.9 });
       shake(Math.max(shot.shake || 2, 3));
-      game.hitStop = Math.max(game.hitStop, shot.stop || 0.03);
+      game.hitStop = Math.max(game.hitStop, (shot.stop || 0.03) * FX_COMFORT.hitStop);
     } else if (shot.kind === "star" || shot.kind === "ki") {
       vfxSpawn("star_burst", cx, cy, { scale: shot.kind === "ki" ? 1.2 : 0.9 });
       fxAt("flash", cx, cy, { r: 8, c: "#79dfff" });
@@ -3724,7 +3965,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
           vfxSpawn("impact_burst", hz.x, hz.gy - 10);
           vfxSpawn("impact_ring", hz.x, hz.gy - 12, { scale: 0.9 });
           shake(hz.shake || 5);
-          game.hitStop = Math.max(game.hitStop, hz.stop || 0.05);
+          game.hitStop = Math.max(game.hitStop, (hz.stop || 0.05) * FX_COMFORT.hitStop);
           hz.dead = true;
         }
       } else if (hz.kind === "pillar") {
@@ -3789,7 +4030,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
           if (hz.flash) game.flashWhite = Math.max(game.flashWhite, hz.flash);
           if (hz.slow) game.slowmo = Math.max(game.slowmo, hz.slow);
           shake(hz.shake || 12);
-          game.hitStop = Math.max(game.hitStop, hz.stop || 0.14);
+          game.hitStop = Math.max(game.hitStop, (hz.stop || 0.14) * FX_COMFORT.hitStop);
           playSound("boss");
           hz.dead = true;
         }
@@ -3867,10 +4108,27 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
 
   // ---------- 转职 / 觉醒 ----------
+  // 转职可选项：只看等级 = 已解锁（用于提示）；ready 再看金币 = 按钮可点
+  function advanceOptions() {
+    const cls = heroClass();
+    const out = [];
+    for (const id of cls.next) {
+      const t = CLASSES[id];
+      if (game.hero.level >= (t.req || 1)) out.push({ id, name: t.name, ready: game.gold >= (t.cost || 0) });
+    }
+    if (cls.tier === 2 && !game.hero.awaken && game.hero.level >= AWAKEN_LEVEL)
+      out.push({ id: "awaken", name: "觉醒", ready: game.gold >= AWAKEN_COST });
+    return out;
+  }
+  function advanceUnlocked() { return advanceOptions().length > 0; }
+  function advanceReady() { return advanceOptions().some(o => o.ready); }
+
   function advanceClass(id) {
     const target = CLASSES[id];
     const hero = game.hero;
     if (!target) return;
+    if (game.mode !== "town") { addMessage("回到城镇后再转职吧。", "info"); return; }
+    if (target.tier !== heroClass().tier + 1 || !heroClass().next.includes(id)) { addMessage("只能转职为当前职业的进阶方向。", "bad"); return; }
     if (hero.level < (target.req || 1)) { addMessage(`转职需要角色等级 Lv.${target.req}。`, "bad"); return; }
     if (game.gold < (target.cost || 0)) { addMessage(`转职需要 ${target.cost} 金币。`, "bad"); playSound("empty"); return; }
     game.gold -= target.cost || 0;
@@ -3894,10 +4152,41 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     saveGame();
   }
 
+  // 同阶职业切换：转职后想换流派时不必重开档，保留等级 / 装备 / 觉醒
+  function switchClass(id) {
+    const hero = game.hero;
+    const target = CLASSES[id];
+    const from = heroClass();
+    if (!target || id === hero.cls) return;
+    if (game.mode !== "town") { addMessage("回到城镇后再切换职业吧。", "info"); return; }
+    if (from.tier < 1) { addMessage("先在职业页完成第一次转职。", "info"); return; }
+    if (target.tier !== from.tier) { addMessage("只能在同阶职业之间切换。", "bad"); return; }
+    if (hero.level < (target.req || 1)) { addMessage(`切换需要角色等级 Lv.${target.req}。`, "bad"); return; }
+    if (game.gold < SWITCH_COST) { addMessage(`职业切换需要 ${SWITCH_COST} 金币。`, "bad"); playSound("empty"); return; }
+    game.gold -= SWITCH_COST;
+    hero.cls = id;
+    applyTraining();
+    const p = game.player;
+    p.hp = p.maxHp;
+    p.mp = p.maxMp;
+    p.ghosts = [];
+    p.move = null;
+    game.flashWhite = 0.25;
+    game.slowmo = 0.4;
+    game.banner = { text: `职业切换 · ${target.name}`, t: 1.4, maxT: 1.4, color: target.color, big: true };
+    burst(centerX(p), centerY(p), target.color, 24);
+    vfxSpawn("witch_ring", centerX(p), centerY(p));
+    addMessage(`职业切换：从「${from.name}」转为「${target.name}」——${target.title}。等级、装备与觉醒状态保留。`, "rare");
+    playSound("upgrade");
+    panelDirty = true;
+    saveGame();
+  }
+
   function awakenHero() {
     const hero = game.hero;
     const cls = heroClass();
     if (hero.awaken) return;
+    if (game.mode !== "town") { addMessage("回到城镇后再觉醒吧。", "info"); return; }
     if (hero.level < AWAKEN_LEVEL) { addMessage(`觉醒需要角色等级 Lv.${AWAKEN_LEVEL}。`, "bad"); return; }
     if (game.gold < AWAKEN_COST) { addMessage(`觉醒需要 ${AWAKEN_COST} 金币。`, "bad"); playSound("empty"); return; }
     game.gold -= AWAKEN_COST;
@@ -3931,8 +4220,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       <div><em>生命</em><span>${Math.ceil(p.hp)}/${p.maxHp}</span></div>
       <div><em>法力</em><span>${Math.floor(p.mp)}/${p.maxMp}</span></div>
       <div><em>攻击基数</em><span>${Math.round(attackBase())}${hero.awaken ? " ×1.25" : ""}</span></div>
-      <div><em>暴击</em><span>${Math.round(cls.crit * 100)}%</span></div>
-      <div><em>移速</em><span>${cls.speed}</span></div>
+      <div><em>暴击</em><span>${Math.round(Math.min(0.85, cls.crit + gearTotals().crit) * 100)}%</span></div>
+      <div><em>移速</em><span>${Math.round(p.speed || cls.speed)}</span></div>
     </div>`;
     html += `<h3 class="sub-heading">技能</h3><div class="skill-list">`;
     const rows = [
@@ -3949,6 +4238,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       html += `<div class="skill-row"><kbd>${key}</kbd><div><strong>${m.name}${m.ult ? " <em class='ult-tag'>必杀</em>" : ""}</strong><small>${meta}</small><p>${m.desc || "普攻连段的一式。"}</p></div></div>`;
     }
     html += `</div>`;
+    if (game.dungeon?.iso) html += `<p class="panel-note">斜俯视地牢中：J 三段斩 · Shift 闪避 · Q 守式；K / L / U / O = 裂空斩 / 回旋斩 / 星辉波 / 守护领域。</p>`;
+    if ((game.hero.bossSkills || []).length) html += `<p class="panel-note">已领悟 Boss 技能 ${game.hero.bossSkills.length} 个，按 C 键释放（「饰品」页可切换出战）。</p>`;
     if (cls.next.length) {
       html += `<h3 class="sub-heading">转职 <em>Lv.${cls.next.map(id => CLASSES[id].req).join(" / ")} 解锁</em></h3>`;
       for (const id of cls.next) {
@@ -3962,6 +4253,18 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     } else if (hero.awaken) {
       html += `<h3 class="sub-heading">觉醒完成</h3><div class="empty-state">金环加身，技能全面强化。</div>`;
     }
+    // 已转职后：允许在同阶职业之间自由切换（保留等级 / 装备 / 觉醒）
+    if (cls.tier >= 1) {
+      const alts = Object.entries(CLASSES).filter(([id, t]) => id !== hero.cls && t.tier === cls.tier);
+      if (alts.length) {
+        html += `<h3 class="sub-heading">职业切换 <em>同阶 · ${SWITCH_COST} 金币</em></h3><div class="switch-list">`;
+        for (const [id, t] of alts) {
+          const eligible = hero.level >= (t.req || 1) && game.gold >= SWITCH_COST;
+          html += `<div class="switch-row" style="border-left-color:${t.color}"><img src="${heroPortrait(id)}" alt="${t.name}"><div class="switch-info"><strong style="color:${t.color}">${t.name}</strong><small>${t.title} · Lv.${t.req || 1}</small></div><button type="button" data-action="switch-class" data-cls="${id}" class="pixel-button small"${eligible ? "" : " disabled"}>切换 ${SWITCH_COST}</button></div>`;
+        }
+        html += `</div><p class="panel-note">转职后仍可在同阶职业间切换，等级、装备、觉醒与已学技能全部保留。</p>`;
+      }
+    }
     return html;
   }
 
@@ -3970,55 +4273,111 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (game.mode !== "dungeon") return;
     const p = game.player;
     const cls = heroClass();
-    const slots = [["⇄", "shift", p.dodgeCd / 0.7, false, "#c2ad86"]];
-    for (const key of ["k", "l", "u", "o"]) {
-      const id = cls.skills.find(mid => MOVES[mid].key === key);
-      slots.push([
-        key.toUpperCase(), key,
-        id ? (p.cds[key] || 0) / (MOVES[id].cd || 1) : 0,
-        id ? p.mp < MOVES[id].mp : true,
-        id && MOVES[id].ult ? "#ffd75a" : cls.color
-      ]);
+    // ---- 参考设计：左下 FOCUS 菱形仪 + 右侧姿态动作纵列 + 底部武器/生命条 ----
+    const focus = p.focus || { v: 0, ult: 0 };
+    const fullFocus = focus.v >= 100;
+    const ulting = focus.ult > 0;
+    // 右侧动作纵列：攻式 / 守式 / 回避 / 究极 + 技能键
+    const entries = [
+      { glyph: "J", name: "攻式", color: "#fff0bd", cd: 0, dim: false },
+      { glyph: "Q", name: "守式", color: p.guard ? "#9fd6ea" : "#c2ad86", cd: 0, dim: false, active: p.guard },
+      { glyph: "SH", name: "回避", color: "#c2ad86", cd: p.dodgeCd / 0.7, dim: false },
+      { glyph: "R", name: ulting ? "究极中" : "究极", color: "#ffd75a", cd: 0, dim: !fullFocus && !ulting, pulse: fullFocus && !ulting }
+    ];
+    if (game.dungeon?.iso && window.MDIso?.skillBar) {
+      entries.push(...window.MDIso.skillBar());
+    } else {
+      for (const key of ["k", "l", "u", "o"]) {
+        const id = cls.skills.find(mid => MOVES[mid].key === key);
+        entries.push({ glyph: key.toUpperCase(), name: id ? MOVES[id].name : "—", color: id && MOVES[id].ult ? "#ffd75a" : cls.color, cd: id ? (p.cds[key] || 0) / (MOVES[id].cd || 1) : 0, dim: id ? p.mp < MOVES[id].mp : true });
+      }
     }
     // 领悟的 Boss 技能：C 键释放当前选中的那一发
     const learned = game.hero.bossSkills || [];
     if (learned.length) {
       const bsId = learned[((game.activeBossSkill || 0) % learned.length + learned.length) % learned.length];
-      if (bsId && MOVES[bsId]) {
-        slots.push(["C", "c", (p.cds.c || 0) / (MOVES[bsId].cd || 1), p.mp < MOVES[bsId].mp, "#d69aff"]);
-      }
+      if (bsId && MOVES[bsId]) entries.push({ glyph: "C", name: MOVES[bsId].name, color: "#d69aff", cd: (p.cds.c || 0) / (MOVES[bsId].cd || 1), dim: p.mp < MOVES[bsId].mp });
     }
-    let x = BW - 6 - slots.length * 24;
-    for (const [label, , cdRatio, noMp, color] of slots) {
-      const y = 232;
-      slat(x, y, 22, 20, false);
-      text(label, x + 11, y + 2, noMp ? "#6a86a8" : "#fff0bd", 12, "center");
-      rect(x + 9, y + 13, 4, 4, color);
-      if (cdRatio > 0.02) {
-        ctx.globalAlpha = 0.7;
-        rect(x, y + 20 - Math.round(20 * Math.min(1, cdRatio)), 22, Math.round(20 * Math.min(1, cdRatio)), "rgba(10,8,16,0.9)");
+    // 右侧键位纵列：复古金属键帽，按下 / 激活时点亮
+    const colX = BW - 25;
+    let ey = 72;
+    for (const e of entries) {
+      const y = ey + (e.pulse ? Math.round(Math.sin(game.time * 8)) : 0);
+      const act = !!e.active || (e.key === "r" && (fullFocus || ulting));
+      rect(colX + 1, y + 2, 20, 14, "rgba(0,0,0,0.5)");
+      rect(colX, y, 20, 15, "#0b0906");
+      rect(colX, y, 20, 1, act ? "#ffe6ae" : "#6d5b3d");
+      rect(colX + 1, y + 1, 18, 11, e.dim ? "#221c13" : "#3b3324");
+      rect(colX + 1, y + 1, 18, 1, act ? "#d2a45a" : "#564a35");
+      rect(colX + 1, y + 12, 18, 2, "#191309");
+      text(e.glyph, colX + 10, y + 2, e.dim ? "#6a86a8" : e.color, 10, "center", "#080604");
+      rect(colX + 8, y + 12, 4, 1, e.dim ? "#3a4560" : e.color);
+      if (e.cd > 0.02) {
+        ctx.globalAlpha = 0.72;
+        rect(colX + 1, y + 1 + 11 - Math.round(11 * Math.min(1, e.cd)), 18, Math.round(11 * Math.min(1, e.cd)), "rgba(10,8,16,0.92)");
         ctx.globalAlpha = 1;
       }
-      x += 24;
+      if (act) box(colX - 1, y - 1, 22, 17, "rgba(255,224,160,0.55)");
+      ey += 17;
     }
+    // 左下 FOCUS 菱形仪：命中 / 守式 / 完美闪避积攒，满百按 R 解放究极
+    const fcx = 34, fcy = 233, fr = 14;
+    const fscale = fullFocus && !ulting ? 1 + Math.sin(game.time * 7) * 0.05 : 1;
+    ctx.save();
+    ctx.translate(fcx, fcy);
+    ctx.scale(fscale, fscale);
+    if (fullFocus && !ulting) {
+      // 满百时的柔光外溢，提示可解放但不遮画面
+      ctx.globalCompositeOperation = "lighter";
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      glow.addColorStop(0, "rgba(255,215,90,0.22)");
+      glow.addColorStop(1, "rgba(255,215,90,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    }
+    const diaPath = () => { ctx.beginPath(); ctx.moveTo(0, -fr); ctx.lineTo(fr, 0); ctx.lineTo(0, fr); ctx.lineTo(-fr, 0); ctx.closePath(); };
+    diaPath(); ctx.fillStyle = "rgba(10,8,16,0.78)"; ctx.fill();
+    ctx.save();
+    diaPath(); ctx.clip();
+    const fh = Math.round(2 * fr * clamp(focus.v / 100, 0, 1));
+    if (fh > 0) rect(-fr, fr - fh, 2 * fr, fh, ulting ? "#ffe98a" : fullFocus ? "#ffd75a" : "#c9a53a");
+    ctx.restore();
+    diaPath(); ctx.strokeStyle = ulting ? "#ffe98a" : fullFocus ? "#ffd75a" : "#8a7440"; ctx.lineWidth = 1; ctx.stroke();
+    text(String(Math.round(focus.v)), 0, -6, fullFocus || ulting ? "#ffe98a" : "#fff0bd", 11, "center", "rgba(0,0,0,0.6)");
+    ctx.restore();
+    text(ulting ? "究极" : "FOCUS", fcx, fcy + fr + 2, ulting ? "#ffe98a" : "#c2ad86", 10, "center");
+    // 底部中央：武器名 + 生命条（参考《月瘴症》护行剑 · HP 95/100）
+    const barW = 118, barX = BW / 2 - 20;
+    const lowHp = p.hp <= p.maxHp * 0.3;
+    text(activeWeapon().name, barX - 6, 241, "#ffe9a8", 12, "right", "rgba(0,0,0,0.7)");
+    bar(barX, 244, barW, 6, Math.max(0, p.hp / p.maxHp), lowHp ? "#ff6a5a" : C.hp, C.hpDark);
+    text(`HP ${Math.max(0, Math.ceil(p.hp))}/${p.maxHp}`, barX + barW + 6, 241, lowHp ? "#ff9a8a" : "#f7ead0", 10, "left", "rgba(0,0,0,0.7)");
     // 第一次下本 / 每次重新进本的前 10 秒：把核心交互手势打在画面上，避免“只会平A”
     const tutorialAge = game.dungeon?.tutorialAt !== undefined ? game.time - game.dungeon.tutorialAt : 99;
-    if (game.dungeon && game.dungeon.room === 0 && tutorialAge < 10) {
-      const alpha = tutorialAge > 8.5 ? clamp((10 - tutorialAge) / 1.5, 0, 1) : 1;
+    if (game.dungeon && game.dungeon.room === 0 && tutorialAge < 8) {
+      const alpha = (tutorialAge > 6.5 ? clamp((8 - tutorialAge) / 1.5, 0, 1) : 1) * 0.9;
       ctx.globalAlpha = alpha;
       const tw = 300;
       plate(BW / 2 - tw / 2, 96, tw, 30);
-      text("J×3 连斩 · S+J 上挑 · 空中 J 追击", BW / 2, 99, "#fff0bd", 12, "center");
-      text("Shift 闪避；敌人亮红光时闪避触发完美反击", BW / 2, 112, C.uiMuted, 12, "center");
+      if (game.dungeon.iso) {
+        text("WASD 八方向走位 · J 三段斩", BW / 2, 99, "#fff0bd", 12, "center");
+        text("Shift 闪避；敌人亮红光时闪避触发完美反击", BW / 2, 112, C.uiMuted, 12, "center");
+      } else {
+        text("J×3 连斩 · S+J 上挑 · 空中 J 追击", BW / 2, 99, "#fff0bd", 12, "center");
+        text("Shift 闪避；敌人亮红光时闪避触发完美反击", BW / 2, 112, C.uiMuted, 12, "center");
+      }
       ctx.globalAlpha = 1;
     }
     if (game.combo && game.combo.n >= 2) {
       const rank = comboRank();
       const color = COMBO_RANK_COLORS[rank] || "#fff0bd";
       const jitter = game.combo.t > 2.34 ? Math.round(Math.sin(game.time * 42)) : 0;
-      text(String(game.combo.n), BW - 46 + jitter, 78, color, 24, "right");
-      text("HIT", BW - 12, 90, "#ffe9a8", 12, "right");
-      if (rank) text(rank, BW - 12, 74, color, 24, "right");
+      text(String(game.combo.n), BW - 46 + jitter, 78, color, 24, "right", "rgba(0,0,0,0.6)");
+      text("HIT", BW - 12, 90, "#ffe9a8", 12, "right", "rgba(0,0,0,0.6)");
+      if (rank) text(rank, BW - 12, 74, color, 24, "right", "rgba(0,0,0,0.6)");
     }
     if (game.banner) {
       const b = game.banner;
@@ -4307,7 +4666,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         id: uid++, name: pool[randi(0, pool.length - 1)],
         x: rand(150, TOWN_WIDTH - 150), targetX: rand(150, TOWN_WIDTH - 150), dir: 1, walk: 0, wait: rand(0.5, 3),
         z: rand(-14, 30),
-        color: choose(["#f19b72", "#79b9d1", "#b99ade", "#e1b45f", "#7fc49a", "#d98a8a", "#8ab89a"]),
+        color: choose(["#a9806a", "#6e94a9", "#8f7ab0", "#a98f52", "#6f9a7e", "#a96e6e", "#72947f"]),
         hair: choose(["#543e39", "#e1c07a", "#754e38", "#3e4c68", "#8a6a4a"])
       });
       moved++;
@@ -4333,10 +4692,16 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
   function rollDailyEvent() {
     const town = game.town;
-    if (Math.random() < 0.55) {
-      const event = choose(TOWN_EVENTS);
+    // 固定节日节拍：6 天赶集、12 天丰收祭、15 天灯会；其余日子维持 55% 随机
+    const day = game.day;
+    const fixed = day % 15 === 0 ? "lantern" : day % 12 === 5 ? "harvest" : day % 6 === 0 ? "market" : null;
+    const event = fixed
+      ? TOWN_EVENTS.find(item => item.id === fixed)
+      : Math.random() < 0.55 ? choose(TOWN_EVENTS) : null;
+    if (event) {
       town.event = { id: event.id, name: event.name, desc: event.desc };
       addMessage(`今日事件：「${event.name}」— ${event.desc}`, "rare");
+      if (event.festival) game.banner = { text: `节日 · ${event.name}`, t: 1.8, maxT: 1.8, color: "#ffd75a", big: true };
     } else town.event = null;
   }
   // 每日热销：从常见战利品里抽 2 种，卖它们有溢价与人气加成
@@ -4806,6 +5171,21 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const dayRevenue = Math.max(0, totalRevenue - (game.stats.lastRevenue || 0));
     game.stats.lastRevenue = totalRevenue;
     game.stats.todaySales = 0;
+    // 守护纪年：每过一天推进一年；第 300 年进入终章
+    if (!game.legend) game.legend = { year: GUARD_START_YEAR, cycle: 1, completed: false, introShown: true };
+    if (!game.legend.completed) {
+      game.legend.year = Math.min(GUARD_END_YEAR, game.legend.year + 1);
+      addMessage(`守护第 ${game.legend.year} 年 · 星落镇的清晨照常到来。`, "info");
+      if (game.legend.year % 3 === 0) {
+        const gift = choose(["bread", "heal", "mana", "gold"]);
+        if (gift === "bread") { game.bread = Math.min(99, game.bread + 2); addMessage("镇民把刚出炉的面包放在你门口（面包 +2）。", "good"); }
+        else if (gift === "heal") { game.potions.heal = Math.min(99, game.potions.heal + 1); addMessage("黛拉塞给你一瓶热汤（治疗药水 +1）。", "good"); }
+        else if (gift === "mana") { game.potions.mana = Math.min(99, game.potions.mana + 1); addMessage("露娜留给你一瓶月露（魔力药水 +1）。", "good"); }
+        else { game.gold += 30; addMessage("门口的罐子里多了 30 枚铜币，不知道是谁放的。", "gold"); }
+      }
+      if (game.legend.year >= GUARD_END_YEAR) { startEnding(); return; }
+    }
+    if (Math.random() < 0.72) addMessage(choose(WARM_MOMENTS), "good");
     if (dayRevenue > 0) {
       const rebate = Math.round(dayRevenue * 0.08);
       game.gold += rebate;
@@ -5300,12 +5680,52 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     }
   }
 
+  function applyNpcChat(chat, fallbackText) {
+    if (chat && chat.t) {
+      game.npcLine = chat.t;
+      game.npcMood = chat.mood || "neutral";
+      game.npcAction = chat.action || "none";
+      game.npcEmote = chat.emote || "";
+    } else {
+      game.npcLine = fallbackText || "……";
+      game.npcMood = "neutral";
+      game.npcAction = "none";
+      game.npcEmote = "";
+    }
+    // 对话覆盖层开着时同步换台词与表情
+    if (game.dialogue) {
+      game.dialogue.text = game.npcLine;
+      game.dialogue.mood = game.npcMood;
+      game.dialogue.action = game.npcAction;
+      game.dialogue.shown = 0;
+      game.dialogue.full = false;
+    }
+  }
+
+  // 右侧小剧场：每次换台词都换表情 / 手势，并让 CSS 动画重新起拍。
+  function refreshNpcChat(npc, kind = "talk") {
+    if (!npc) return;
+    const relation = game.relations[npc.id];
+    const chat = window.NpcChat?.line?.(npc.id, relation?.affinity || 0, game.day, game.npcBeat || 0, kind);
+    game.npcBeat = (game.npcBeat || 0) + 1;
+    const fallback = npc.lines[(game.day + Math.floor((relation?.affinity || 0) / 10)) % npc.lines.length];
+    applyNpcChat(chat, fallback);
+  }
+
+  function npcBanter() {
+    const npc = NPC_DEFS.find(entry => entry.id === game.selectedNpc);
+    if (!npc) return;
+    refreshNpcChat(npc, "banter");
+    playSound("ui");
+    panelDirty = true;
+  }
+
   function npcTalk(id) {
     const npc = NPC_DEFS.find(entry => entry.id === id);
     const relation = game.relations[id];
     if (!npc || !relation) return;
     game.selectedNpc = id;
-    game.npcLine = (window.Story?.npcLine?.(id, relation.affinity, game.day)) || npc.lines[(game.day + Math.floor(relation.affinity / 10)) % npc.lines.length];   // 剧情钩子：好感分档台词
+    refreshNpcChat(npc, "talk");
     if (relation.lastTalkDay !== game.day) {
       relation.lastTalkDay = game.day;
       relation.affinity = clamp(relation.affinity + 2, 0, 100);
@@ -5328,7 +5748,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const favorite = item.name === npc.favorite;
     relation.lastGiftDay = game.day;
     relation.affinity = clamp(relation.affinity + (favorite ? 12 : 4), 0, 100);
-    game.npcLine = window.Story?.giftLine?.(npc.id, favorite) || (favorite ? "这正是我喜欢的！谢谢你，我会好好珍惜。" : "谢谢你的心意，这份礼物很特别。");   // 剧情钩子：礼物反应
+    const giftChat = window.NpcChat?.gift?.(npc.id, favorite, item.name);
+    applyNpcChat(giftChat, favorite ? "这正是我喜欢的！谢谢你，我会好好珍惜。" : "谢谢你的心意，这份礼物很特别。");
     addMessage(`送给 ${npc.name} ${item.name}，好感 +${favorite ? 12 : 4}${favorite ? "（偏爱礼物！）" : "。"}`, "good");
     checkNpcRewards(npc, relation);
     playSound(favorite ? "rare" : "pickup");
@@ -5363,7 +5784,12 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     game.inventory.splice(ringIndex, 1);
     game.town.social.partnerId = npc.id;
     game.town.social.partnerX = npc.x;
-    game.npcLine = `${npc.name} 含泪接过了戒指：「${window.Story?.confession?.(npc.id) || "我愿意！"}」`;   // 剧情钩子：专属告白
+    const proposal = window.NpcChat?.propose?.(npc.id);
+    game.npcLine = `${npc.name} 含泪接过了戒指：「${proposal?.t || "我愿意！"}」`;
+    game.npcMood = "shy";
+    game.npcAction = "heart";
+    game.npcEmote = "❤";
+    game.npcBeat = (game.npcBeat || 0) + 1;
     addMessage(`${npc.name} 接受了求婚！再次与她交谈，就可以筹备全城婚礼。`, "gold");
     burst(centerX(game.player), centerY(game.player), "#ff8b91", 26);
     playSound("wedding");
@@ -5728,6 +6154,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const list = [];
     if (def.action) list.push({ x: INTERIOR_COUNTER_X, range: 95, text: def.actionText, action: "interiorAction", sub: "main" });
     if (def.theme === "inn") list.push({ x: 300, range: 80, text: "E  住宿：睡到明早（20 金币）", action: "interiorAction", sub: "sleep" });
+    if (def.theme === "guild") list.push({ x: 470, range: 95, text: "E  转职 · 查看职业", action: "career" });
     return list;
   }
 
@@ -6104,8 +6531,11 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (action === "unequip-slot") unequipAccessory(button.dataset.slot);
     if (action === "equip-bossweapon") equipBossWeapon(Number(button.dataset.uid));
     if (action === "boss-skill") setActiveBossSkill(Number(button.dataset.index));
+    if (action === "advance") advanceClass(button.dataset.cls);
+    if (action === "awaken") awakenHero();
     if (action === "enhance-weapon") enhanceGear("weapon");
     if (action === "enhance-armor") enhanceGear("armor");
+    if (action === "switch-class") switchClass(button.dataset.cls);
     if (action === "rest") restPlayer();
     if (action === "build") startPlacing(button.dataset.type);
     if (action === "build-at") placeBuilding(button.dataset.site, button.dataset.type || game.town.placing);
@@ -6128,6 +6558,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (action === "use-food") useFood();
     if (action === "set-active") setActiveBeast(Number(button.dataset.index));
     if (action === "talk") npcTalk(game.selectedNpc);
+    if (action === "npc-banter") npcBanter();
     if (action === "gift") npcGift(Number(button.dataset.uid));
     if (action === "propose") proposeNpc();
     if (action === "wedding-open") openWeddingPicker();
@@ -6146,15 +6577,17 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (!sidePanel) return;
     messageLog.innerHTML = game.messages.slice(-4).reverse().map(message => `<div class="log-${message.type}">${escapeHTML(message.text)}</div>`).join("");
     if (!game.panelOpen || game.mode === "title") {
-      sidePanel.innerHTML = `<div class="panel-empty"><strong>${game.mode === "title" ? "星落镇欢迎你" : "冒险日志"}</strong><p>${game.mode === "title" ? "经营战利品小店，深入 4 层地下城<br>捕捉并培养伙伴，与冒险者交朋友<br>进度自动保存在本地，随时继续" : "按 I 打开背包、P 查看伙伴；靠近人物或设施按 E 互动。"}</p></div>`;
+      sidePanel.innerHTML = `<div class="panel-empty"><strong>${game.mode === "title" ? "星落镇欢迎你" : "冒险日志"}</strong><p>${game.mode === "title" ? "经营战利品小店，深入 4 层地下城<br>捕捉并培养伙伴，与冒险者交朋友<br>进度自动保存在本地，随时继续" : "按 I 打开背包、V 查看职业、P 查看伙伴；靠近人物或设施按 E 互动。"}</p></div>`;
       return;
     }
-    const tabs = [["inventory", "背包"], ["beasts", "伙伴"], ["shop", "店铺"], ["forge", "铁匠铺"], ["gear", "饰品"], ["build", "建设"], ["guild", "公会"], ["research", "研究"], ["studio", "工作室"]];
-    let html = `<div class="game-tabs">${tabs.map(([id, name]) => `<button type="button" data-action="tab" data-tab="${id}" class="tab-btn ${game.activeTab === id ? "active" : ""}">${name}</button>`).join("")}<button type="button" data-action="close" class="tab-btn panel-close" title="关闭面板">×</button></div>`;
+    const tabs = [["inventory", "背包"], ["career", "职业"], ["beasts", "伙伴"], ["shop", "店铺"], ["forge", "铁匠铺"], ["gear", "饰品"], ["build", "建设"], ["guild", "公会"], ["research", "研究"], ["studio", "工作室"]];
+    const careerGlow = advanceUnlocked();
+    let html = `<div class="game-tabs">${tabs.map(([id, name]) => `<button type="button" data-action="tab" data-tab="${id}" class="tab-btn ${game.activeTab === id ? "active" : ""}" style="${id === "career" && careerGlow ? "color:#ffd75a" : ""}">${name}${id === "career" && careerGlow ? " ★" : ""}</button>`).join("")}<button type="button" data-action="close" class="tab-btn panel-close" title="关闭面板">×</button></div>`;
     if (game.activeTab === "inventory") html += inventoryHTML();
     if (game.activeTab === "shop") html += shopHTML();
     if (game.activeTab === "forge") html += forgeHTML();
     if (game.activeTab === "gear") html += gearHTML();
+    if (game.activeTab === "career") html += heroHTML();
     if (game.activeTab === "build") html += buildHTML();
     if (game.activeTab === "guild") html += guildHTML();
     if (game.activeTab === "research") html += researchHTML();
@@ -6165,7 +6598,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
 
   function beastsHTML() {
-    const heroProgress = game.hero.level >= 20 ? 1 : game.hero.xp / heroXpNeed();
+    const heroProgress = game.hero.level >= HERO_LEVEL_CAP ? 1 : game.hero.xp / heroXpNeed();
     const cards = game.beasts.party.map((beast, index) => {
       const species = BEAST_SPECIES[beast.species];
       const stats = beastStats(beast);
@@ -6185,7 +6618,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         ${index === game.beasts.active ? "" : `<button type="button" data-action="set-active" data-index="${index}" class="pixel-button small">设为出战</button>`}</div>`;
     }).join("");
     return `<section class="panel-section"><div class="panel-heading"><h2>角色与伙伴</h2><span>P</span></div>
-      <div class="rank-block"><div class="rank-line"><span>冒险店主 <strong>Lv.${game.hero.level}</strong></span><span>${game.hero.level >= 20 ? "已满级" : `经验 ${game.hero.xp}/${heroXpNeed()}`}</span></div><div class="rank-bar"><i style="width:${Math.round(heroProgress * 100)}%"></i></div></div>
+      <div class="rank-block"><div class="rank-line"><span>冒险店主 <strong>Lv.${game.hero.level}</strong></span><span>${game.hero.level >= HERO_LEVEL_CAP ? "已满级" : `经验 ${game.hero.xp}/${heroXpNeed()}`}</span></div><div class="rank-bar"><i style="width:${Math.round(heroProgress * 100)}%"></i></div></div>
       <p class="panel-note">伙伴升级方式：击败或收服野生伙伴（全队分享经验）、带它下地下城击杀怪物、喂食口粮。野生伙伴等级最高只会比你最强的伙伴高 3 级。</p>
       <div class="shop-stats"><span>伙伴 <strong>${game.beasts.party.length}/6</strong></span><span>捕捉球 <strong>${game.beasts.balls}</strong></span><span>口粮 <strong>${game.beasts.food}</strong></span><span>已收服 <strong>${game.stats.captured || 0}</strong></span><span>捕捉加成 <strong>+${Math.round(game.beasts.captureBonus * 100)}%</strong></span></div>
       <button type="button" data-action="buy-ball" class="pixel-button wide">购买捕捉球 · 25 金币</button>
@@ -6214,12 +6647,27 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (!npc) return `<section class="panel-section"><div class="empty-state">靠近城市中的冒险者，按 E 与他们交谈。</div></section>`;
     const relation = game.relations[npc.id];
     const giftUsed = relation.lastGiftDay === game.day;
+    const mood = game.npcMood || "neutral";
+    const action = game.npcAction || "none";
+    const emote = game.npcEmote || "";
+    const moodLabel = { neutral: "平静", laugh: "笑场", shy: "害羞", angry: "炸毛", think: "盘算", surprise: "震惊", sad: "低落", flirty: "撩人中", proud: "得意" }[mood] || "平静";
+    const actionLabel = { wave: "挥手", point: "指着你", chin: "托腮", fist: "握拳", heart: "比心", shrug: "摊手", cast: "施法", none: "" }[action] || "";
     const gifts = game.inventory.length ? game.inventory.map(item => `<div class="item-row"><span class="item-gem" style="color:${RARITIES[item.rarity].color}">◆</span><div class="item-info"><strong>${escapeHTML(item.name)}</strong><small>${item.name === npc.favorite ? "偏爱礼物 · 好感 +12" : "普通礼物 · 好感 +4"}</small></div><button type="button" data-action="gift" data-uid="${item.uid}" class="pixel-button small"${giftUsed ? " disabled" : ""}>送礼</button></div>`).join("") : `<div class="empty-state">背包里没有可赠送的战利品</div>`;
-    return `<section class="panel-section"><div class="panel-heading"><h2>${npc.name} · ${ADV_CLASSES[npc.cls].name}</h2><span>♥ ${relation.affinity}/100</span></div>
+    return `<section class="panel-section npc-panel"><div class="panel-heading"><h2>${npc.name} · ${ADV_CLASSES[npc.cls].name}</h2><span>♥ ${relation.affinity}/100</span></div>
       <div class="rank-bar"><i style="width:${relation.affinity}%"></i></div>
-      <p class="panel-note">${escapeHTML(game.npcLine || npc.lines[0])}</p>
-      <p class="panel-note">偏爱：${npc.favorite}。每天首次交谈 +2 好感，每天可送 1 件礼物。</p>
+      <div class="npc-theater mood-${mood} action-${action}" data-beat="${game.npcBeat || 0}">
+        <div class="npc-theater-glow"></div>
+        ${emote ? `<span class="npc-emote">${escapeHTML(emote)}</span>` : ""}
+        <button type="button" class="npc-portrait-hit" data-action="npc-banter" title="戳一下，看她/他什么反应" aria-label="戳一下${npc.name}">
+          <img class="npc-portrait" src="${npcPortrait(npc, mood, action)}" alt="${npc.name}的立绘">
+        </button>
+        <div class="npc-stage-tag"><span>${moodLabel}</span>${actionLabel ? `<em>${actionLabel}</em>` : ""}</div>
+      </div>
+      <div class="npc-plate"><strong>${npc.name}</strong><small>${ADV_CLASSES[npc.cls].name} · ♥ ${relation.affinity}</small></div>
+      <div class="npc-speech"><span class="npc-quote">“</span><p>${escapeHTML(game.npcLine || npc.lines[0])}</p></div>
+      <button type="button" data-action="npc-banter" class="pixel-button wide secondary">再接一句 · 看反应</button>
       <button type="button" data-action="talk" class="pixel-button wide">${relation.lastTalkDay === game.day ? "继续聊聊" : "今日交谈 · 好感 +2"}</button>
+      <p class="panel-note npc-fineprint">偏爱：${npc.favorite}。每天首次交谈 +2 好感，每天可送 1 件礼物。「再接一句」不消耗好感，只负责逗人。</p>
       ${game.town.social.partnerId === npc.id ? `<div class="partner-tag">♥ 你们是一对${game.town.social.weddingDone ? ` · 「${WEDDING_STYLES.find(style => style.id === game.town.social.style)?.name || ""}」已礼成` : " · 已订婚"}</div>` : ""}
       ${!game.town.social.partnerId && relation.affinity >= 100 ? `<button type="button" data-action="propose" class="pixel-button wide">💍 求婚${game.inventory.some(item => item.name === "求婚戒指") ? "" : "（需先在铁匠铺锻造戒指）"}</button>` : ""}
       ${game.town.social.partnerId === npc.id && !game.town.social.weddingDone ? `<button type="button" data-action="wedding-open" class="pixel-button wide">✧ 举办全城婚礼 ✧</button>` : ""}
@@ -6541,66 +6989,144 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const style = document.createElement("style");
     style.id = "cityStyles";
     style.textContent = [
-      ".game-tabs{flex-wrap:wrap;}",
-      ".game-tabs .tab-btn:not(.panel-close){flex:1 1 27%;padding:8px 2px;font-size:11px;}",
-      ".pixel-button[disabled]{opacity:.45;cursor:not-allowed;filter:none;}",
-      ".rank-block{margin-bottom:12px;padding:10px;background:#1c1726;border:1px solid #3f3349;}",
-      ".rank-line{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;color:#94869d;font-size:10px;}",
-      ".rank-line strong{color:#ffd985;font:700 15px/1 'Courier New',monospace;}",
-      ".rank-bar{height:8px;background:#120e1b;border:1px solid #4a3b56;}",
-      ".rank-bar i{display:block;height:100%;background:linear-gradient(90deg,#c9943f,#ffd985);transition:width .3s;}",
-      ".sub-heading{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 8px;color:#e6c98a;font-size:13px;letter-spacing:1px;}",
-      ".sub-heading em,.sub-heading small{color:#8f7f99;font-size:10px;font-style:normal;font-weight:400;}",
+      /* ---------- 侧栏外框、滚动条 ---------- */
+      ".side-panel{background:radial-gradient(circle at 50% -10%,#4a3418 0,transparent 55%),linear-gradient(180deg,#3a2618 0%,#2a1b10 55%,#1c1209 100%);border:2px solid #c9963a;box-shadow:0 0 0 3px #140d07,0 0 0 5px #5a3c22,0 16px 32px #050302aa,inset 0 1px 0 #7a5630;}",
+      ".side-panel::-webkit-scrollbar{width:10px;}",
+      ".side-panel::-webkit-scrollbar-track{background:#170f08;}",
+      ".side-panel::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#c9963a,#7a5520);border:2px solid #170f08;}",
+      /* ---------- 页签 ---------- */
+      ".game-tabs{flex-wrap:wrap;gap:5px;padding:9px 9px 10px;background:linear-gradient(180deg,#4a3018,#33200f);border-bottom:2px solid #8f6424;box-shadow:0 6px 14px #00000066;}",
+      ".game-tabs .tab-btn:not(.panel-close){flex:1 1 22%;padding:7px 2px;font-size:10.5px;letter-spacing:0;}",
+      ".tab-btn{background:linear-gradient(180deg,#2c1c10,#1e140b);border:1px solid #6b4a2f;box-shadow:inset 0 1px 0 #5a3c2255;transition:background .12s,color .12s,box-shadow .12s;}",
+      ".tab-btn:hover{color:#fff0cc;background:linear-gradient(180deg,#5a3c22,#3a2618);border-color:#c9963a;box-shadow:0 0 8px #ffd75a33;}",
+      ".tab-btn.active{color:#2a1f14;background:linear-gradient(180deg,#f4e4b8,#d8bf8a);border-color:#f0c75a;box-shadow:inset 0 -2px 0 #b99a60,0 0 10px #ffd75a44;}",
+      ".tab-btn.panel-close{flex:0 0 29px;color:#c2ad86;background:linear-gradient(180deg,#2c1c10,#1e140b);}",
+      /* ---------- 区块与标题 ---------- */
+      ".panel-section{padding:15px 13px 22px;animation:panelIn .18s ease-out;}",
+      "@keyframes panelIn{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}",
+      ".panel-heading{margin-bottom:13px;padding-bottom:9px;border-bottom:1px solid #5a3c22;box-shadow:0 1px 0 #c9963a22;}",
+      ".panel-heading h2{color:#f0c75a;font-size:20px;letter-spacing:1px;text-shadow:0 1px 0 #000,0 0 10px #ffd75a33;}",
+      ".panel-heading>span{padding:4px 8px;color:#2a1f14;background:linear-gradient(180deg,#f4e4b8,#d8bf8a);border:1px solid #8f6424;box-shadow:0 1px 0 #6b4a2f;font:10px/1 var(--font-ascii);}",
+      ".panel-note{margin:0 0 13px;padding-left:8px;color:#a99370;border-left:2px solid #5a3c22;font-size:11px;line-height:1.75;}",
+      ".sub-heading{display:flex;justify-content:space-between;align-items:baseline;margin:17px 0 9px;color:#e6c98a;font-size:13px;letter-spacing:1px;}",
+      ".sub-heading em,.sub-heading small{color:#96825e;font-size:10px;font-style:normal;font-weight:400;}",
+      /* ---------- 角色卡与属性 ---------- */
+      ".hero-card{display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px;background:linear-gradient(135deg,#33210f,#22170d 70%);border:1px solid #7a5520;box-shadow:inset 0 0 0 1px #c9963a22,0 6px 16px #00000066;}",
+      ".hero-card img{width:62px;height:86px;flex:0 0 62px;object-fit:contain;image-rendering:pixelated;background:radial-gradient(circle at 50% 68%,#ffd75a26,transparent 72%),#1a110a;border:1px solid #8f6424;box-shadow:inset 0 0 12px #00000088;}",
+      ".hero-card strong{display:block;font-size:18px;letter-spacing:1px;text-shadow:0 1px 0 #000;}",
+      ".hero-card small{display:block;margin:2px 0 6px;color:#c2ad86;font-size:10px;letter-spacing:1px;}",
+      ".hero-card p{margin:0;color:#a99370;font-size:10.5px;line-height:1.65;}",
+      ".hero-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}",
+      ".hero-stats>div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 8px;background:linear-gradient(180deg,#241a10,#1a110a);border:1px solid #4a3018;border-left:2px solid #8f6424;}",
+      ".hero-stats em{color:#96825e;font-size:10px;font-style:normal;white-space:nowrap;}",
+      ".hero-stats span{color:#f3e3b8;font-size:11px;text-align:right;}",
+      ".hero-stats .xp{display:inline-block;width:42px;height:6px;margin-left:4px;background:#0f0a06;border:1px solid #4a3018;vertical-align:middle;}",
+      ".hero-stats .xp b{display:block;height:100%;background:linear-gradient(90deg,#c9963a,#ffd75a);}",
+      /* ---------- 技能列表 ---------- */
+      ".skill-list{display:grid;gap:6px;}",
+      ".skill-row{display:flex;align-items:flex-start;gap:9px;padding:8px 9px;background:linear-gradient(180deg,#241a10,#1b120a);border:1px solid #4a3018;border-left:2px solid #8f6424;transition:background .12s,border-color .12s;}",
+      ".skill-row:hover{background:#2b1e12;border-color:#7a5520;}",
+      ".skill-row kbd{flex:0 0 auto;min-width:30px;padding:4px 5px;color:#2a1f14;background:linear-gradient(180deg,#f4e4b8,#cbb486);border:1px solid #8f6424;box-shadow:0 1px 0 #6b4a2f;font:10px/1.2 var(--font-ascii);text-align:center;white-space:nowrap;}",
+      ".skill-row>div{min-width:0;flex:1;}",
+      ".skill-row strong{display:block;color:#f0c75a;font-size:12px;}",
+      ".skill-row small{display:block;margin-top:2px;color:#96825e;font-size:9.5px;}",
+      ".skill-row p{margin:3px 0 0;color:#a99370;font-size:10px;line-height:1.55;}",
+      ".ult-tag{display:inline-block;margin-left:4px;padding:1px 5px;color:#ffd75a;background:#3a2410;border:1px solid #8f6424;font:9px/1.4 var(--font-ascii);font-style:normal;vertical-align:1px;}",
+      /* ---------- 等级 / 进度条 ---------- */
+      ".rank-block{margin-bottom:12px;padding:11px 12px;background:linear-gradient(180deg,#241a10,#1b120a);border:1px solid #5a3c22;border-left:3px solid #c9963a;box-shadow:inset 0 0 0 1px #c9963a11;}",
+      ".rank-line{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;color:#a99370;font-size:10px;}",
+      ".rank-line strong{color:#ffd985;font:700 15px/1 var(--font-ascii);text-shadow:0 1px 0 #000;}",
+      ".rank-bar{height:8px;background:#0f0a06;border:1px solid #4a3018;box-shadow:inset 0 1px 3px #000;}",
+      ".rank-bar i{display:block;height:100%;background:linear-gradient(90deg,#c9943f,#ffd985);box-shadow:0 0 8px #ffd75a66;transition:width .3s;}",
+      /* ---------- 委托 / 热销 / 标签 ---------- */
+      ".request-box{margin-bottom:11px;padding:11px;background:linear-gradient(135deg,#2a1d12,#1e140b);border:1px solid #5a3c22;border-left:3px solid #c9963a;}",
+      ".request-box.muted{opacity:.68;}",
+      ".request-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;color:#e8cf9a;font-size:12px;}",
+      ".request-head span{color:#ffd36f;font:700 11px/1.2 var(--font-ascii);text-align:right;}",
+      ".request-box p{margin:0 0 8px;color:#a99370;font-size:10.5px;line-height:1.7;}",
+      ".request-box small{color:#8f7c5c;font-size:10px;}",
+      ".loot-tag{display:inline-block;margin:0 5px 4px 0;padding:2px 7px;color:#e6d6b6;background:#2a1d12;border:1px solid #6b4a2f;font-size:10px;}",
+      /* ---------- 装备 / 商店 ---------- */
+      ".shop-stats{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:12px;padding:10px;background:linear-gradient(180deg,#241a10,#1a110a);border:1px solid #4a3018;}",
+      ".shop-stats span{flex:1 1 44%;color:#96825e;font-size:10px;}",
+      ".shop-stats strong{display:inline-block;margin-top:4px;color:#ffd985;font:700 12px/1 var(--font-ascii);}",
+      ".gear-card{margin-bottom:11px;padding:12px;background:linear-gradient(135deg,#2a1d12,#1e140b);border:1px solid #5a3c22;border-left:3px solid #8f6424;}",
+      ".gear-card>small{color:#8f7c5c;font:10px/1 var(--font-ascii);}",
+      ".gear-card h3{margin:6px 0;color:#f0c75a;font-size:17px;text-shadow:0 1px 0 #000;}",
+      ".gear-card p{margin:0 0 7px;color:#a99370;font-size:11px;}",
+      ".gear-card .pixel-button{white-space:normal;line-height:1.6;}",
+      ".gear-card .pixel-button+small,.gear-card>small.center-note{display:block;margin-top:7px;text-align:center;color:#8f7c5c;font-size:10px;}",
+      ".max-level{margin-top:10px;padding:9px;color:#f0c75a;background:#33200f;border:1px solid #8f6424;text-align:center;font-size:11px;}",
+      /* ---------- 转职 / 职业切换 ---------- */
+      ".adv-card{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:9px 10px;background:linear-gradient(135deg,#2a1d12,#1e140b);border:1px solid #5a3c22;border-left:3px solid #8f6424;}",
+      ".adv-card img{width:40px;height:56px;flex:0 0 40px;object-fit:contain;image-rendering:pixelated;background:#1a110a;border:1px solid #4a3018;}",
+      ".adv-card>div{min-width:0;flex:1;}",
+      ".adv-card strong{display:block;font-size:13px;}",
+      ".adv-card small{display:block;color:#96825e;font-size:9.5px;line-height:1.5;}",
+      ".adv-card p{margin:3px 0;color:#a99370;font-size:10px;line-height:1.55;}",
+      ".switch-list{display:grid;gap:6px;}",
+      ".switch-row{display:flex;align-items:center;gap:9px;padding:8px 9px;background:linear-gradient(180deg,#241a10,#1a110a);border:1px solid #4a3018;border-left:3px solid #8f6424;}",
+      ".switch-row img{width:32px;height:44px;flex:0 0 32px;object-fit:contain;image-rendering:pixelated;background:#1a110a;border:1px solid #4a3018;}",
+      ".switch-info{min-width:0;flex:1;}",
+      ".switch-info strong{display:block;font-size:12px;}",
+      ".switch-info small{display:block;color:#96825e;font-size:9.5px;line-height:1.5;}",
+      /* ---------- 建设 ---------- */
       ".build-list{display:grid;gap:8px;}",
-      ".build-card{padding:10px;background:#1d1828;border:1px solid #40334b;border-left:3px solid #8a6f9a;}",
-      ".build-card.locked{opacity:.62;border-left-color:#5a4d63;}",
+      ".build-card{padding:10px;background:linear-gradient(180deg,#241a10,#1a110a);border:1px solid #4a3018;border-left:3px solid #8f6424;}",
+      ".build-card.locked{opacity:.6;border-left-color:#4a3018;}",
       ".build-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;}",
       ".build-card-head strong{color:#f0dcae;font-size:13px;}",
-      ".build-card .cost{color:#ffd36f;font:700 12px/1 'Courier New',monospace;}",
-      ".build-card p{margin:0 0 8px;color:#a99bb0;font-size:10.5px;line-height:1.6;}",
+      ".build-card .cost{color:#ffd36f;font:700 12px/1 var(--font-ascii);}",
+      ".build-card p{margin:0 0 8px;color:#a99370;font-size:10.5px;line-height:1.6;}",
       ".build-card-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;}",
-      ".build-card-foot small{color:#7f7187;font-size:9.5px;}",
-      ".tag-done{padding:4px 7px;color:#8fd9a8;background:#1f2a24;border:1px solid #4d6a58;font-size:10px;}",
-      ".tag-locked{padding:4px 7px;color:#b39ac0;background:#281f33;border:1px solid #5a4a66;font-size:10px;}",
-      ".placing-box{margin-bottom:12px;padding:10px;background:#2a2233;border:1px dashed #c99a55;}",
+      ".build-card-foot small{color:#8f7c5c;font-size:9.5px;}",
+      ".placing-box{margin-bottom:12px;padding:10px;background:#2e2114;border:1px dashed #c99a55;}",
       ".placing-box strong{color:#ffdf9a;font-size:13px;}",
-      ".placing-box p{margin:6px 0;color:#b3a3ba;font-size:11px;}",
+      ".placing-box p{margin:6px 0;color:#a99370;font-size:11px;}",
       ".lot-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;}",
       ".combo-list{display:grid;gap:6px;}",
-      ".combo-row{padding:8px 10px;background:#2a2233;border:1px solid #5c4a62;border-left:3px solid #e0b35c;}",
+      ".combo-row{padding:8px 10px;background:#2a1d12;border:1px solid #5a3c22;border-left:3px solid #e0b35c;}",
       ".combo-row strong{display:block;color:#ffd985;font-size:12px;}",
-      ".combo-row small{color:#a596ad;font-size:10px;}",
+      ".combo-row small{color:#a99370;font-size:10px;}",
+      /* ---------- 地块 / 公会 / 研究 ---------- */
       ".site-list{display:grid;gap:6px;}",
-      ".site-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;background:#1b1625;border:1px solid #3a2f45;}",
+      ".site-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;background:linear-gradient(180deg,#241a10,#1a110a);border:1px solid #4a3018;}",
       ".site-info strong{display:block;color:#e6d6b6;font-size:12px;}",
-      ".site-info small{color:#8f8098;font-size:10px;}",
+      ".site-info small{color:#96825e;font-size:10px;}",
       ".site-actions{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}",
-      ".request-box{margin-bottom:10px;padding:10px;background:#1c1726;border:1px solid #463a50;}",
-      ".request-box.muted{opacity:.7;}",
-      ".request-head{display:flex;justify-content:space-between;margin-bottom:6px;color:#e8cf9a;font-size:12px;}",
-      ".request-head span{color:#ffd36f;font:700 11px/1 'Courier New',monospace;}",
-      ".request-box p{margin:0 0 8px;color:#a99bb0;font-size:11px;line-height:1.7;}",
-      ".loot-tag{display:inline-block;margin:0 6px 4px 0;padding:2px 6px;background:#261f33;border:1px solid #4a3b56;font-size:10px;}",
+      ".tag-done{padding:4px 7px;color:#8fd9a8;background:#1f2a24;border:1px solid #4d6a58;font-size:10px;}",
+      ".tag-locked{padding:4px 7px;color:#c9a0e0;background:#2a2036;border:1px solid #5a4a66;font-size:10px;}",
       ".adv-list,.cand-list{display:grid;gap:6px;}",
-      ".adv-row,.cand-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;background:#1b1625;border:1px solid #3a2f45;border-left:3px solid #7a6a86;}",
+      ".adv-row,.cand-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;background:linear-gradient(180deg,#241a10,#1a110a);border:1px solid #4a3018;border-left:3px solid #8f6424;}",
       ".adv-info{min-width:0;flex:1;}",
       ".adv-info strong{display:block;font-size:12px;}",
-      ".adv-info small{display:block;color:#94869d;font-size:10px;line-height:1.5;}",
+      ".adv-info small{display:block;color:#96825e;font-size:10px;line-height:1.5;}",
       ".adv-info small em{color:#8fd3ff;font-style:normal;}",
-      ".adv-bar{height:5px;margin-top:5px;background:#120e1b;border:1px solid #3d3147;}",
+      ".adv-bar{height:5px;margin-top:5px;background:#0f0a06;border:1px solid #3a2a1a;}",
       ".adv-bar i{display:block;height:100%;}",
       ".research-list{display:grid;gap:6px;}",
-      ".research-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;background:#1b1625;border:1px solid #3a2f45;border-left:3px solid #5f7fb0;}",
+      ".research-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;background:linear-gradient(180deg,#241a10,#1a110a);border:1px solid #4a3018;border-left:3px solid #5f7fb0;}",
       ".research-row.done{opacity:.6;border-left-color:#4f9d6b;}",
       ".research-row .req{color:#c9a86e;}",
-      ".lv-tag{display:inline-block;margin-left:6px;padding:1px 5px;color:#ffd985;background:#2a2233;border:1px solid #65503f;font:700 9px/1.4 'Courier New',monospace;font-style:normal;vertical-align:1px;}",
-      ".event-box{display:flex;flex-direction:column;gap:3px;margin-bottom:10px;padding:8px 10px;background:#2a2233;border:1px solid #7a5c2e;border-left:3px solid #e0b35c;}",
+      ".lv-tag{display:inline-block;margin-left:6px;padding:1px 5px;color:#ffd985;background:#2a1d12;border:1px solid #6b4a2f;font:700 9px/1.4 var(--font-ascii);font-style:normal;vertical-align:1px;}",
+      ".event-box{display:flex;flex-direction:column;gap:3px;margin-bottom:10px;padding:8px 10px;background:#2a1d12;border:1px solid #7a5c2e;border-left:3px solid #e0b35c;}",
       ".event-box strong{color:#ffd985;font-size:12px;}",
-      ".event-box span{color:#a596ad;font-size:10px;}",
+      ".event-box span{color:#a99370;font-size:10px;}",
       ".milestone-list{display:grid;gap:6px;}",
-      ".milestone-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;background:#1b1625;border:1px solid #3a2f45;border-left:3px solid #9a6f9a;}",
+      ".milestone-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;background:linear-gradient(180deg,#241a10,#1a110a);border:1px solid #4a3018;border-left:3px solid #9a6f9a;}",
       ".milestone-row.done{opacity:.75;border-left-color:#4f9d6b;}",
-      ".partner-tag{margin-top:8px;padding:8px 10px;color:#ff9fb0;background:#2a1e2e;border:1px solid #7a4a5a;font-size:11px;text-align:center;}"
+      ".partner-tag{margin-top:8px;padding:8px 10px;color:#ff9fb0;background:#2a1e26;border:1px solid #7a4a5a;font-size:11px;text-align:center;}",
+      /* ---------- 通用小件 ---------- */
+      ".empty-state{padding:30px 10px;color:#c2ad86;background:linear-gradient(180deg,#241a10,#1a110a);border:2px dashed #5a3c22;text-align:center;font-size:12px;line-height:2;}",
+      ".empty-state small{color:#8f7c5c;font-size:11px;}",
+      ".stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px;}",
+      ".stat-grid span{color:#96825e;font-size:10px;padding:8px;background:#1a110a;border:1px solid #4a3018;text-align:center;}",
+      ".stat-grid strong{display:block;margin-top:5px;color:#ffd985;font:12px/1 var(--font-ascii);}",
+      ".price-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;color:#f3e3b8;font-size:11px;}",
+      ".price-label select{max-width:155px;padding:7px;color:#2a1f14;background:linear-gradient(180deg,#f4e4b8,#d8bf8a);border:1px solid #8f6424;font-size:11px;}",
+      ".pixel-button[disabled]{opacity:.45;cursor:not-allowed;filter:none;box-shadow:none;}",
+      ".pixel-button{transition:background .12s,filter .12s,box-shadow .12s;}",
+      ".pixel-button:hover{box-shadow:inset 0 2px 0 #d79a5f,inset 0 -3px 0 #4a2f1a,0 0 10px #ffd75a33;}"
     ].join("");
     (document.head || document.body).appendChild(style);
   }
@@ -6619,14 +7145,14 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   let stageLabelNode = null;
   function updateExternalUI() {
     setText("goldText", formatGold(game.gold));
-    setText("areaText", game.mode === "dungeon" ? `地下城 ${game.dungeon.room + 1}/4` : game.mode === "town" ? "星落镇" : "我的地下城");
-    setText("dayText", `第 ${game.day} 天`);
+    setText("areaText", game.mode === "dungeon" ? `地下城 ${game.dungeon.room + 1}/${game.dungeon.rooms?.length || 4}` : game.mode === "town" ? "星落镇" : "我的地下城");
+    setText("dayText", `第 ${game.day} 天 · 守护 ${game.legend?.year || GUARD_START_YEAR}/${GUARD_END_YEAR} 年`);
     setText("questText", currentQuest());
     setText("saveStatus", game.storageOK ? "本地自动存档" : "存档不可用");
     if (!stageLabelNode) stageLabelNode = document.querySelector(".frame-bottom > span:not([class])");
     if (stageLabelNode) {
       const stage = game.mode === "title" ? "MY DUNGEON / 我的地下城"
-        : game.mode === "dungeon" && game.dungeon ? `DUNGEON ${game.dungeon.room + 1}/4 / 地下城`
+        : game.mode === "dungeon" && game.dungeon ? `DUNGEON ${game.dungeon.room + 1}/${game.dungeon.rooms?.length || 4} / 地下城`
         : game.mode === "interior" ? "STAR FALL TOWN / 室内" : "STAR FALL TOWN / 星落镇";
       if (stageLabelNode.textContent !== stage) stageLabelNode.textContent = stage;
     }
@@ -6747,14 +7273,15 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       weaponPlus: game.weaponPlus, armorPlus: game.armorPlus, salesStreak: game.salesStreak,
       breakerOwned: game.breakerOwned, weaponKind: game.weaponKind,
       quest: game.quest, questsDone: game.questsDone,
+      legend: game.legend,
       difficulty: game.difficulty, bestClear: game.bestClear,
       gear: game.gear, bossWeapons: game.bossWeapons, bossWeaponId: game.bossWeaponId, activeBossSkill: game.activeBossSkill,
       inventory: game.inventory, shelf: game.shelf, stats: game.stats,
       hero: game.hero, beasts: game.beasts, relations: game.relations,
       player: { hp: game.player.hp, mp: game.player.mp },
       town: game.town, potions: game.potions, bread: game.bread, buff: game.player.buff,
-      dungeon: game.dungeon,
-      savedInDungeon: game.mode === "dungeon" || (game.mode === "dead" ? false : game.savedInDungeon),
+      dungeon: game.dungeon?.iso ? null : game.dungeon,
+      savedInDungeon: game.dungeon?.iso ? false : game.mode === "dungeon" || (game.mode === "dead" ? false : game.savedInDungeon),
       uid
     };
     try {
@@ -6793,6 +7320,13 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     game.salesStreak = Math.max(0, Number(snapshot.salesStreak) | 0);
     game.questsDone = Math.max(0, Number(snapshot.questsDone) | 0);
     game.quest = normalizeQuest(snapshot.quest);
+    const savedLegend = snapshot.legend || {};
+    game.legend = {
+      year: clamp(Number(savedLegend.year) | 0 || GUARD_START_YEAR, GUARD_START_YEAR, GUARD_END_YEAR),
+      cycle: Math.max(1, Math.min(99, Number(savedLegend.cycle) | 0 || 1)),
+      completed: Boolean(savedLegend.completed),
+      introShown: Boolean(savedLegend.introShown)
+    };
     game.shopTier = clamp(snapshot.shopTier | 0, 1, 3);
     game.difficulty = Math.max(1, snapshot.difficulty | 0);
     game.bestClear = Math.max(0, snapshot.bestClear | 0);
@@ -6808,7 +7342,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     // 旧存档没有 lastRevenue：以当前累计营收作为基线，避免首日误报一大笔营收
     if (!Number.isFinite(Number(snapshot.stats?.lastRevenue))) game.stats.lastRevenue = game.stats.revenue || 0;
     game.hero = {
-      level: clamp(Number(snapshot.hero?.level) | 0 || 1, 1, 20),
+      level: clamp(Number(snapshot.hero?.level) | 0 || 1, 1, HERO_LEVEL_CAP),
       xp: Math.max(0, Number(snapshot.hero?.xp) | 0),
       cls: CLASSES[snapshot.hero?.cls] ? snapshot.hero.cls : "base",
       awaken: Boolean(snapshot.hero?.awaken),
@@ -7003,7 +7537,11 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       drip: [[1240, 0.04, 0], [620, 0.1, 0.03]],
       stepD: [[196, 0.028, 0], [165, 0.032, 0.13, 0.3], [132, 0.045, 0.27, 0.14]],
       stepD2: [[232, 0.028, 0], [194, 0.032, 0.13, 0.3], [155, 0.045, 0.27, 0.14]],
-      landD: [[90, 0.09, 0], [150, 0.05, 0.02], [88, 0.07, 0.15, 0.3], [70, 0.09, 0.3, 0.14]]
+      landD: [[90, 0.09, 0], [150, 0.05, 0.02], [88, 0.07, 0.15, 0.3], [70, 0.09, 0.3, 0.14]],
+      endingStart: [[196, 0.8, 0], [392, 0.6, 0.02], [523, 0.8, 0.2], [659, 1.0, 0.42], [784, 1.4, 0.66]],
+      endingBell: [[262, 0.9, 0], [330, 1.1, 0.02], [392, 1.4, 0.04], [523, 1.8, 0.08]],
+      shimmer: [[1568, 0.12, 0], [2093, 0.16, 0.09], [2637, 0.24, 0.2], [3136, 0.3, 0.34]],
+      page: [[1046, 0.03, 0], [784, 0.05, 0.04], [1318, 0.04, 0.08]]
     };
     if (!sfxBus) {
       sfxBus = audioContext.createGain();
@@ -7013,8 +7551,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       soften.frequency.value = 6800;
       sfxBus.connect(soften).connect(audioContext.destination);
     }
-    const level = name === "hover" ? 0.007 : name === "drip" ? 0.006 : name === "step" || name === "step2" ? 0.009 : name === "stepD" || name === "stepD2" ? 0.01 : name === "tab" ? 0.016 : name === "lowhp" ? 0.016 : name === "bell" ? 0.018 : name === "land" || name === "landD" ? 0.026 : name === "build" || name === "encounter" ? 0.03 : 0.025;
-    const wave = ["skill", "portal", "huntwin", "evolve", "capture", "flee", "hover", "step", "step2", "stepD", "stepD2"].includes(name) ? "triangle" : ["encounter", "land", "landD", "lowhp", "bell", "drip"].includes(name) ? "sine" : "square";
+    const level = name === "hover" ? 0.007 : name === "drip" ? 0.006 : name === "step" || name === "step2" ? 0.009 : name === "stepD" || name === "stepD2" ? 0.01 : name === "tab" ? 0.016 : name === "lowhp" ? 0.016 : name === "bell" ? 0.018 : name === "endingStart" ? 0.018 : name === "endingBell" ? 0.016 : name === "shimmer" ? 0.012 : name === "page" ? 0.008 : name === "land" || name === "landD" ? 0.026 : name === "build" || name === "encounter" ? 0.03 : 0.025;
+    const wave = ["skill", "portal", "huntwin", "evolve", "capture", "flee", "hover", "step", "step2", "stepD", "stepD2", "page"].includes(name) ? "triangle" : ["encounter", "land", "landD", "lowhp", "bell", "drip", "endingStart", "endingBell", "shimmer"].includes(name) ? "sine" : "square";
     for (const [frequency, duration, delay, gainScale = 1] of sounds[name] || sounds.ui) {
       const start = audioContext.currentTime + delay;
       const oscillator = audioContext.createOscillator();
@@ -7033,7 +7571,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
 
   // ---------- 程序化配乐：怪物猎人式管弦 + 太鼓 ----------
   const BGM_MASTER = 0.34;
-  const BGM_BPM = { title: 72, town: 100, dungeon: 88, hunt: 150 };
+  const BGM_BPM = { title: 72, town: 100, dungeon: 88, hunt: 150, ending: 50, epilogue: 66 };
   const NOTE_BASE = { C: 0, "C#": 1, D: 2, "D#": 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11 };
   function noteFreq(name) {
     const match = /^([A-G]#?)(-?\d)$/.exec(name);
@@ -7130,15 +7668,18 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         this.bus.gain.setValueAtTime(0.0001, now);
         this.bus.gain.linearRampToValueAtTime(BGM_MASTER * this.ducked, now + 0.5);
         if (this.wet) {
-          const wetLevel = { title: 0.42, town: 0.24, dungeon: 0.34, hunt: 0.3 }[this.track] ?? 0.26;
+          const wetLevel = { title: 0.42, town: 0.24, dungeon: 0.34, hunt: 0.3, ending: 0.52, epilogue: 0.46 }[this.track] ?? 0.26;
           this.wet.gain.cancelScheduledValues(now);
           this.wet.gain.setValueAtTime(this.wet.gain.value, now);
           this.wet.gain.linearRampToValueAtTime(wetLevel, now + 0.6);
         }
         if (this.track === "hunt") {
+          warDrum(now + 0.01, 1, 98);
+          lowBrass(now + 0.03, "D2", 1.2, 0.85);
           gong(now + 0.02, 1);
           hornNote(now + 0.06, "D4", 0.32, 0.9);
           hornNote(now + 0.36, "A4", 0.55, 0.9);
+          if (this.intensity > 0) warDrum(now + 0.44, 0.55, 140);
         } else if (this.track === "dungeon") {
           taiko(now + 0.03, 0.8, 82);
         }
@@ -7205,7 +7746,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     osc.stop(time + dur + 0.06);
   }
 
-  function bgmNoise(time, dur, level, cutoff, type = "lowpass") {
+  function bgmNoise(time, dur, level, cutoff, type = "lowpass", pan = 0) {
     if (!audioContext || !bgm.noise) return;
     const source = audioContext.createBufferSource();
     const filter = audioContext.createBiquadFilter();
@@ -7216,7 +7757,14 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     filter.Q.value = 0.9;
     gain.gain.setValueAtTime(Math.max(0.0002, level), time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-    source.connect(filter).connect(gain).connect(bgm.bus);
+    source.connect(filter).connect(gain);
+    if (pan && audioContext.createStereoPanner) {
+      const panner = audioContext.createStereoPanner();
+      panner.pan.value = pan;
+      gain.connect(panner).connect(bgm.bus);
+    } else {
+      gain.connect(bgm.bus);
+    }
     source.start(time, Math.random() * 0.2);
     source.stop(time + dur + 0.03);
   }
@@ -7273,6 +7821,35 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     bgmNoise(time, dur * 0.6, 0.008 * velocity, 3200, "highpass");
   }
 
+  // 战鼓：短促、有推进感，负责怪物猎人式的节奏骨架
+  function warDrum(time, velocity = 1, pitch = 118) {
+    bgmTone("sine", pitch, time, 0.24, 0.5 * velocity, { slideTo: pitch * 0.48, slideTime: 0.17, cutoff: 620, attack: 0.004 });
+    bgmTone("triangle", pitch * 2.1, time, 0.08, 0.1 * velocity, { cutoff: 1100, attack: 0.003 });
+    bgmNoise(time, 0.08, 0.15 * velocity, 760);
+    bgmNoise(time + 0.01, 0.025, 0.045 * velocity, 2800, "highpass");
+  }
+
+  // 沙锤 / 铃鼓：给快节奏段落增加颗粒感
+  function shaker(time, velocity = 1, pan = 0.26) {
+    bgmNoise(time, 0.05, 0.028 * velocity, 6200, "highpass", pan);
+    bgmNoise(time + 0.055, 0.035, 0.018 * velocity, 7400, "highpass", pan);
+  }
+
+  // 低音铜管：一锤定音式的和声底座
+  function lowBrass(time, name, dur, velocity = 1, pan = 0) {
+    const freq = noteFreq(name);
+    bgmTone("sawtooth", freq, time, dur, 0.05 * velocity, { cutoff: 900, attack: 0.07, pan, detune: -6 });
+    bgmTone("sawtooth", freq * 1.004, time, dur, 0.038 * velocity, { cutoff: 760, attack: 0.09, pan });
+    bgmTone("sine", freq / 2, time, dur, 0.03 * velocity, { cutoff: 300, attack: 0.05 });
+  }
+
+  // 弦乐固定音型：短促、有颗粒，制造狩猎曲的持续推力
+  function stringOstinato(time, name, velocity = 1, pan = -0.25) {
+    const freq = noteFreq(name);
+    bgmTone("sawtooth", freq, time, 0.15, 0.03 * velocity, { cutoff: 2800, attack: 0.008, pan });
+    bgmTone("triangle", freq * 2, time, 0.09, 0.012 * velocity, { cutoff: 4600, attack: 0.004, pan });
+  }
+
   const BGM_CHORDS = {
     hunt: [
       ["D2", "D3", "F3", "A3", "C4"],
@@ -7297,6 +7874,18 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       ["A#1", "A#2", "D3", "F3", "A3"],
       ["F2", "F3", "A3", "C4", "E4"],
       ["A1", "A2", "C#3", "E3", "G3"]
+    ],
+    ending: [
+      ["D2", "D3", "F3", "A3", "E4"],
+      ["A#1", "A#2", "D3", "F3", "A3"],
+      ["F2", "F3", "A3", "C4", "G4"],
+      ["C2", "C3", "E3", "G3", "D4"]
+    ],
+    epilogue: [
+      ["F2", "F3", "A3", "C4", "G4"],
+      ["C2", "C3", "E3", "G3", "D4"],
+      ["D2", "D3", "F3", "A3", "E4"],
+      ["A#1", "A#2", "D3", "F3", "A3"]
     ]
   };
 
@@ -7330,6 +7919,29 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     [3, 0, "C5", 0.9, 0.7], [3, 8, "A4", 1.4, 0.6]
   ];
 
+  // 终章：缓慢、温柔、带一点告别感的旋律
+  const ENDING_FLUTE = [
+    [0, 0, "A4", 1.6, 0.5], [0, 8, "F4", 1.8, 0.45],
+    [1, 4, "D4", 1.4, 0.5], [1, 12, "F4", 1.2, 0.42],
+    [2, 0, "A4", 1.8, 0.5], [2, 8, "C5", 1.5, 0.48],
+    [3, 0, "G4", 2.4, 0.45],
+    [4, 2, "F4", 1.4, 0.4], [4, 10, "A4", 1.2, 0.42],
+    [5, 0, "C5", 2.0, 0.5], [5, 8, "A4", 1.4, 0.4],
+    [6, 0, "G4", 1.6, 0.42], [6, 8, "F4", 2.4, 0.45],
+    [7, 0, "D4", 3.0, 0.4]
+  ];
+  // 尾声：天亮了，新的脚步走进来
+  const EPILOGUE_FLUTE = [
+    [0, 0, "F4", 1.2, 0.5], [0, 6, "A4", 0.8, 0.5], [0, 10, "C5", 1.2, 0.55],
+    [1, 0, "G4", 1.2, 0.5], [1, 8, "E4", 1.6, 0.45],
+    [2, 0, "A4", 1.2, 0.55], [2, 6, "C5", 0.8, 0.5], [2, 10, "D5", 1.6, 0.6],
+    [3, 0, "C5", 2.4, 0.5],
+    [4, 0, "F4", 0.8, 0.45], [4, 4, "A4", 0.8, 0.5], [4, 8, "C5", 1.2, 0.55],
+    [5, 0, "D5", 1.6, 0.6], [5, 8, "C5", 1.4, 0.5],
+    [6, 0, "A4", 1.2, 0.5], [6, 6, "G4", 1.0, 0.45], [6, 10, "E4", 1.4, 0.45],
+    [7, 0, "F4", 3.2, 0.5]
+  ];
+
   function octaveUp(name) {
     return name.replace(/\d+$/, value => String(Number(value) + 1));
   }
@@ -7344,6 +7956,14 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       }
       if (bar % 4 === 3 && beat >= 13) taiko(time, 0.45 + (beat - 13) * 0.15, 118);
       if (bgm.intensity > 0 && beat % 2 === 1) taiko(time, 0.28, 132);
+      if (beat === 0 || beat === 8) warDrum(time, beat === 0 ? 1 : 0.75, 104);
+      if (beat === 4 || beat === 12) warDrum(time, 0.42, 136);
+      if (bgm.intensity > 1 && (beat === 2 || beat === 6 || beat === 10 || beat === 14)) warDrum(time, 0.3, 152);
+      if (beat === 0) lowBrass(time, chord[0], 0.9, 0.75);
+      if (beat === 8) lowBrass(time, chord[2], 0.45, 0.45);
+      if (bgm.intensity > 0 && bar % 2 === 1 && beat === 0) lowBrass(time, chord[3], 0.7, 0.4, 0.2);
+      if (beat % 2 === 0) shaker(time, beat % 4 === 0 ? 0.4 : 0.24, beat % 4 === 0 ? 0.28 : -0.26);
+      if (beat % 2 === 1) stringOstinato(time, chord[0], bgm.intensity > 0 ? 0.5 : 0.32, 0.32);
       if (beat % 2 === 1) bgmNoise(time, 0.035, 0.045, 7600, "highpass");
       if (bgm.intensity > 0 && beat % 4 === 2) bgmNoise(time, 0.03, 0.03, 8600, "highpass");
       if (beat % 2 === 0) {
@@ -7371,6 +7991,9 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       if (beat === 8) bassNote(time, chord[0], 1.2, 0.4);
       if (beat === 0 || beat === 8) taiko(time, beat === 0 ? 0.75 : 0.45, 82);
       if (beat === 6 || beat === 14) taiko(time, 0.22, 130);
+      if (beat === 0 || beat === 8) warDrum(time, beat === 0 ? 0.32 : 0.18, 84);
+      if (beat === 4 || beat === 12) stringOstinato(time, chord[0], 0.28, 0.3);
+      if (bar % 4 === 0 && beat === 0) bgmNoise(time, 1.8, 0.02, 480, "bandpass");
       if (beat % 2 === 0) {
         const tone = beat % 8 === 0 ? chord[1] : chord[3];
         stringNote(time, tone, 0.18, 0.4, -0.3);
@@ -7394,7 +8017,46 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       if (beat === 8) bassNote(time, chord[2], 0.8, 0.4);
       if (beat === 4 || beat === 12) bgmNoise(time, 0.04, 0.028, 6200, "highpass");
       if (beat === 10) taiko(time, 0.16, 160);
+      if (beat === 4 || beat === 12) warDrum(time, 0.14, 168);
+      if (beat % 4 === 2) shaker(time, 0.1, 0.2);
       for (const [motifBar, motifBeat, name, dur, velocity] of TOWN_FLUTE) {
+        if (motifBar === bar && motifBeat === beat) fluteNote(time, name, dur, velocity);
+      }
+      return;
+    }
+    if (track === "ending") {
+      if (beat === 0) {
+        bassNote(time, chord[0], 4.4, 0.5);
+        choirNote(time, chord.slice(1, 4), 4.6, 0.42);
+        if (bar % 4 === 0) gong(time, 0.16);
+      }
+      if (beat === 0 || beat === 4 || beat === 8 || beat === 12) {
+        const note = chord[1 + beat / 4];
+        pluckNote(time, note, beat === 0 ? 0.6 : 0.42, -0.16);
+      }
+      if (beat === 6 || beat === 14) {
+        bgmTone("sine", noteFreq(chord[4]) * 2, time, 1.4, 0.018, { cutoff: 5200, attack: 0.02, pan: 0.28 });
+      }
+      for (const [motifBar, motifBeat, name, dur, velocity] of ENDING_FLUTE) {
+        if (motifBar === bar && motifBeat === beat) fluteNote(time, name, dur, velocity);
+      }
+      return;
+    }
+    if (track === "epilogue") {
+      if (beat === 0) {
+        bassNote(time, chord[0], 3.6, 0.5);
+        choirNote(time, chord.slice(1, 4), 3.8, 0.4);
+        stringNote(time, chord[2], 2.0, 0.28, 0.2);
+      }
+      if (beat % 2 === 0) {
+        const pick = chord[1 + [0, 1, 2, 3, 2, 1, 2, 3][(beat / 2) % 8]];
+        pluckNote(time, pick, beat % 8 === 0 ? 0.65 : 0.4, 0.14);
+      }
+      if (beat === 4 || beat === 12) bgmNoise(time, 0.05, 0.02, 7200, "highpass");
+      if (beat === 8 && bar % 2 === 0) {
+        bgmTone("sine", noteFreq(chord[4]) * 2, time, 1.8, 0.02, { cutoff: 5600, attack: 0.02, pan: -0.2 });
+      }
+      for (const [motifBar, motifBeat, name, dur, velocity] of EPILOGUE_FLUTE) {
         if (motifBar === bar && motifBeat === beat) fluteNote(time, name, dur, velocity);
       }
       return;
@@ -7416,7 +8078,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   function updateBgm() {
     if (!game) return;
     const inDungeon = game.mode === "dungeon" || (game.mode === "dead" && game.savedInDungeon);
-    const wanted = game.mode === "title" ? "title" : game.battle ? "hunt" : inDungeon ? "dungeon" : "town";
+    const endingTrack = game.mode === "ending" ? (game.ending?.phase === "epilogue" ? "epilogue" : "ending") : null;
+    const wanted = endingTrack || (game.mode === "title" ? "title" : game.battle ? "hunt" : inDungeon ? "dungeon" : "town");
     if (!game.sound) {
       if (bgm.running) bgm.stop();
       return;
@@ -7434,8 +8097,10 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       if (game.battle && wild) {
         const player = activeBeast();
         const danger = player && player.hp / Math.max(1, beastStats(player).maxHp) < 0.35;
-        const weak = wild.hp / Math.max(1, beastStats(wild).maxHp) < 0.35;
-        bgm.intensity = danger || weak ? 1 : 0;
+        const weak = wild.hp / Math.max(1, beastStats(wild).maxHp) < 0.5;
+        const boss = wild.type === "boss";
+        // Boss 半血视为「怒り」状态：鼓点加密、铜管与战鼓叠层
+        bgm.intensity = boss ? (weak || danger ? 2 : 1) : (danger || weak ? 1 : 0);
       } else {
         bgm.intensity = 0;
       }
@@ -7531,6 +8196,22 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         if (prev.active && !enemy.active) {
           vfxSpawn(VFX_BURST_IDS[enemy.type] || "burst_slime", centerX(enemy), centerY(enemy), enemy.type === "boss" ? { scale: 1.5 } : undefined);
         }
+        // Boss 转阶段：血量跨过 66% / 33% 时给一次镜头演出（只在渲染侧观察，不改 AI）
+        if (enemy.type === "boss" && prev.active && enemy.active && enemy.maxHp > 0) {
+          const before = prev.hp / enemy.maxHp, after = enemy.hp / enemy.maxHp;
+          [0.66, 0.33].forEach((cut, i) => {
+            if (before > cut && after <= cut && !enemy["phaseCue" + i]) {
+              enemy["phaseCue" + i] = true;
+              const bossName = enemy.bossName || BOSSES.find(b => b.id === enemy.bossId)?.name || "Boss";
+              game.banner = { text: `${bossName} · ${i === 0 ? "觉醒" : "暴走"}`, t: 1.4, maxT: 1.4, color: "#ffd0f0", big: true };
+              game.zoom = Math.max(game.zoom, 0.06);
+              game.flashWhite = Math.max(game.flashWhite, 0.12);
+              game.hitStop = Math.max(game.hitStop, 0.06);
+              vfxSpawn("impact_ring", centerX(enemy), centerY(enemy), { scale: 1.6 });
+              playSound("boss");
+            }
+          });
+        }
       }
       vfxWatch.enemies.set(enemy.id, { hp: enemy.hp, active: enemy.active });
     }
@@ -7549,26 +8230,26 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
   // 调色板：参考怪物猎人的自然色系（大地、森林、兽骨、炉火、黄铜）
   const C = {
-    sky0: "#4f9fd6", sky1: "#7bbde3", sky2: "#b8e0ea", sky3: "#e6efd6",
-    cloud: "#f8f4e8", cloudShade: "#cddbd6",
-    mountFar: "#8aa9b4", mountFarDark: "#7495a3", mountNear: "#5f8191", mountNearDark: "#4f6f7d", snow: "#eef4ee",
-    forestFar: "#4a7a5c", forestMid: "#3b6649", forestNear: "#2f5340", giantTree: "#27463a", giantLeaf: "#3f7059",
-    grass0: "#8cc45a", grass1: "#6faa45", grass2: "#4f8a36", grassDark: "#3c6b2c",
-    dirt0: "#c9a36e", dirt1: "#b08a58", dirt2: "#8f6b44", dirtDark: "#6e5134",
+    sky0: "#4b6270", sky1: "#6a7d8a", sky2: "#8f978f", sky3: "#b3ab97",
+    cloud: "#c9c3b2", cloudShade: "#9aa09a",
+    mountFar: "#6c7a82", mountFarDark: "#59666e", mountNear: "#485660", mountNearDark: "#3a4650", snow: "#d5d3c4",
+    forestFar: "#3a503e", forestMid: "#2c3f31", forestNear: "#223027", giantTree: "#1e3325", giantLeaf: "#2f4c36",
+    grass0: "#74804a", grass1: "#5b673a", grass2: "#454f2c", grassDark: "#333c21",
+    dirt0: "#9a8156", dirt1: "#836c46", dirt2: "#6b5737", dirtDark: "#524027",
     wood0: "#9a6a3e", wood1: "#7d5230", wood2: "#5e3c22", woodDark: "#40291a",
     plank: "#b8854f", plankShade: "#8f6238",
     thatch0: "#d8b35a", thatch1: "#b9923f", thatch2: "#8d6d2e",
-    stone0: "#a7aaa0", stone1: "#84887f", stone2: "#60655e", stoneDark: "#444843",
-    moss: "#6f9a4a",
-    brass0: "#f0c75a", brass1: "#c9963a", brass2: "#8f6424",
+    stone0: "#a3a190", stone1: "#7f8172", stone2: "#5d6052", stoneDark: "#42453a",
+    moss: "#5e7440",
+    brass0: "#d9b45a", brass1: "#b98a34", brass2: "#7d5620",
     iron0: "#d7dde3", iron1: "#a9b2bb", iron2: "#727c87",
     skin: "#f2c9a0", skinShade: "#d4a27a",
     leather0: "#b07a4a", leather1: "#8a5a34", leather2: "#62402a",
-    cloth: "#d9cfae", clothShade: "#b3a888",
-    red: "#c8453a", redDark: "#8f2c28",
+    cloth: "#c6bb9c", clothShade: "#a69a80",
+    red: "#a03a32", redDark: "#76241f",
     hair: "#4a3226", hairDark: "#2e1e16",
-    slime0: "#6ccf6a", slime1: "#3f9e4d", slime2: "#2b6f3a", slimeHi: "#c4f5a8",
-    wing0: "#a66a42", wing1: "#7c4a2e", membrane: "#cf8d6a", membraneDark: "#a2604a",
+    slime0: "#8fae4e", slime1: "#5f7d33", slime2: "#3f5522", slimeHi: "#d6e89a",
+    wing0: "#9a6038", wing1: "#6e4228", membrane: "#bf7f5a", membraneDark: "#8f523e",
     bone0: "#efe6cf", bone1: "#cfc3a5", bone2: "#a59a80", boneDark: "#6f6656",
     rock0: "#8b7a6a", rock1: "#6b5c4e", rock2: "#4e4238", rockHi: "#a89784",
     ember0: "#ffb347", ember1: "#ff7a2e", ember2: "#ffd98a",
@@ -7576,22 +8257,26 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     cave0: "#10161d", cave1: "#171f27", cave2: "#212a32", cave3: "#2d3840", cave4: "#3b474f",
     root0: "#4a3524", root1: "#33241a",
     glow0: "#6fe3d0", glow1: "#3fb8a8", glow2: "#bff8ee",
-    uiBg: "rgba(22,15,10,0.86)", uiLine: "#c9963a", uiLineDark: "#7a5520", uiText: "#f3e3b8", uiMuted: "#c2ad86",
-    parchment: "#ead9a8", parchmentDark: "#d2bd86", ink: "#2a1f14", inkSoft: "#5a4632",
+    uiBg: "rgba(18,15,11,0.82)", uiLine: "#b98a4a", uiLineDark: "#6e4f22", uiText: "#f0e2c0", uiMuted: "#c0ad8a",
+    parchment: "#d8c898", parchmentDark: "#c0ae80", ink: "#261e14", inkSoft: "#524230",
     hp: "#6fd36a", hpDark: "#2f7a35", mp: "#f0c04a", mpDark: "#8f6a1e", gold: "#ffd75a",
     hurt: "#ff7a6a", heal: "#8ef0bd", mana: "#70cfff",
-    glass: "#9fd8e0", glassLit: "#ffd98a",
+    glass: "#8aa4ac", glassLit: "#ffd98a",
     portalReturn: "#6fe3d0", portalNext: "#f0c75a", portalTown: "#b48cff"
   };
 
   // ---------- 基础绘制工具（单位：缓冲像素） ----------
   const snap = value => Math.round(value / PX);
   // 纵深位移：站在更靠前的敌人 / 玩家整体往下画，形成 2.5D 站位错位
-  const depthOffset = e => Math.round((e?.z || 0) * 0.78);   // 纵深位移：比旧版更明显，前后站位一眼能看出来
+  const depthOffset = e => Math.round((e?.z || 0) * DEPTH_VIS / DEPTH);   // 纵深位移：1 单位 z = 1 世界像素，视觉站位与判定范围一一对应
+  // 45° 斜俯视地牢（iso-dungeon.js）投影：x = 房间横向，d = 纵深（存在 z 里），
+  // 返回逻辑像素坐标；绘制时统一 snap 到缓冲像素。地图与角色共用同一套投影，保证站位一致。
+  const ISO = { W: 1600, D: 420, X0: 70, SX: 0.5, SHEAR: 0.12, Y0: 170, SY: 0.62 };
+  const isoProject = (x, d) => ({ x: ISO.X0 + x * ISO.SX + (d - ISO.D / 2) * ISO.SHEAR, y: ISO.Y0 + d * ISO.SY });
   const depthShadow = (e, width = 12) => {
     const z = e?.z || 0;
-    const back = clamp(1 - (z + 46) / 92, 0, 1);          // 0=最前，1=最后
-    return { w: Math.round(width * (1.15 - back * 0.35)), a: 0.32 - back * 0.12 };
+    const back = clamp(1 - (z + DEPTH) / (DEPTH * 2), 0, 1);   // 0=最前，1=最后
+    return { w: Math.round(width * (1.15 - back * 0.35)), a: 0.34 - back * 0.14 };
   };
   const seeded = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -7621,6 +8306,12 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const n = parseInt(hex.slice(1), 16);
     const f = c => Math.max(0, Math.min(255, Math.round(c * amount)));
     return "#" + [n >> 16 & 255, n >> 8 & 255, n & 255].map(f).map(c => c.toString(16).padStart(2, "0")).join("");
+  }
+  // 两个十六进制色之间的线性插值：分时段天空 / 云层染色用
+  function mixHex(a, b, t) {
+    const na = parseInt(a.slice(1), 16), nb = parseInt(b.slice(1), 16);
+    const ch = shift => Math.round(((na >> shift & 255) * (1 - t)) + ((nb >> shift & 255) * t));
+    return "#" + [16, 8, 0].map(shift => ch(shift).toString(16).padStart(2, "0")).join("");
   }
   function fontFor(str, size) {
     const ascii = ASCII_ONLY.test(str);
@@ -7679,6 +8370,22 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       }
     }
   }
+
+  // 冷峻画风的镇民模型：以脚底为锚点拉高、收窄，并加一圈硬描边。
+  function blitVillager(sprite, x, y, pal, flip = false) {
+    if (!isMatureVisual()) {
+      blit(sprite, x, y, pal, flip);
+      return;
+    }
+    const outline = { H: "#100c08", h: "#100c08", S: "#100c08", s: "#100c08", E: "#100c08", n: "#100c08", B: "#100c08", C: "#100c08", c: "#100c08", W: "#100c08" };
+    ctx.save();
+    ctx.translate(x + 6, y + 21);
+    ctx.scale(0.92, 1.10);
+    ctx.translate(-(x + 6), -(y + 21));
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) blit(sprite, x + dx, y + dy, outline, flip);
+    blit(sprite, x, y, pal, flip);
+    ctx.restore();
+  }
   function cached(key, w, h, painter) {
     let layer = cache[key];
     if (!layer) {
@@ -7706,21 +8413,21 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   // ---------- 手绘像素精灵（'.' 为透明） ----------
   const VILLAGER_TOP = {
     human: [
-      "...HHHHHH....",
-      "..HHHHHHHH...",
-      "..HHHHHHHHH..",
-      "..HhSSSSSEH..",
-      "..HhSSSSSSH..",
-      "...sSSSSSs...",
+      "....HHHHH....",
+      "...HHHHHHH...",
+      "...hSSSSEH...",
+      "...hSSSSSH...",
       "....sSSSs....",
-      "...CCCCCCC...",
+      "....sSSs.....",
       "..CCCCCCCCC..",
-      "..CcCCCCCcC..",
-      "..ScCCWWCcS..",
-      "..ScCCWWCcS..",
-      "....cWWWWc...",
-      "....cWWWWc...",
-      "....CCCCCC..."
+      ".CCCCCCCCCC..",
+      ".ScCCCCCCCcS.",
+      ".ScCWWWWWCcS.",
+      ".ScCWWWWWCcS.",
+      "..cCWWWWWc...",
+      "...cWWWWc....",
+      "...CCCCCC....",
+      "....cCCc....."
     ],
     cat: [
       "..H.......H..",
@@ -7823,12 +8530,13 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   // 武器：按姿势拿在近侧手里（局部坐标）
   function drawWeapon(look, pal, hx, hy, pose, time) {
     const weapon = look.weapon;
-    if (weapon === "sword" || weapon === "greatsword" || weapon === "katana") {
-      const great = weapon === "greatsword", kat = weapon === "katana";
-      const len = great ? 17 : kat ? 13 : 11;
-      const thick = great ? 3 : kat ? 1 : 2;
-      const blade = great ? "#c9ccd6" : kat ? "#f4f8ff" : "#d7dde3";
-      const edge = kat ? "#6fe3d0" : "#ffffff";
+    if (!weapon) return;
+    if (weapon === "sword" || weapon === "greatsword" || weapon === "katana" || weapon === "dagger") {
+      const great = weapon === "greatsword", kat = weapon === "katana", dag = weapon === "dagger";
+      const len = great ? 17 : kat ? 13 : dag ? 6 : 13;
+      const thick = great ? 3 : kat ? 1 : dag ? 1 : 2;
+      const blade = great ? "#c9ccd6" : kat ? "#f4f8ff" : dag ? "#aeb8c4" : "#d7dde3";
+      const edge = kat ? "#6fe3d0" : dag ? "#e6eef8" : "#ffffff";
       const guard = great ? "#8f6424" : "#c9963a";
       if (pose.blade === "forward") {
         pline(hx, hy + 1, hx + len, hy + 1, thick, blade);
@@ -7846,6 +8554,33 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         rect(3, 17, 14, 2, "#1e2434");
         rect(16, 17, 2, 2, "#c9963a");
       }
+      return;
+    }
+    if (weapon === "hammer") {
+      // 猎人的重锤：短柄 + 粗铁头，和剑的细长剪影明确区分
+      let ex = hx + 8, ey = hy - 5;
+      if (pose.blade === "forward") { ex = hx + 10; ey = hy + 1; }
+      else if (pose.blade === "up") { ex = hx + 5; ey = hy - 9; }
+      else if (pose.blade === "forwardDown") { ex = hx + 8; ey = hy + 8; }
+      pline(hx, hy, ex, ey, 2, "#7a4a28");
+      pline(hx, hy, ex, ey, 1, "#b07a4a");
+      rect(ex - 3, ey - 3, 7, 7, "#343945");
+      rect(ex - 2, ey - 2, 5, 5, "#76808f");
+      rect(ex - 2, ey - 3, 5, 1, "#c9d2dd");
+      rect(ex - 3, ey, 1, 2, "#c9963a"); rect(ex + 3, ey, 1, 2, "#c9963a");
+      return;
+    }
+    if (weapon === "bow") {
+      // 长弓：弓弦贴着手臂一侧，弓臂向前鼓出；蓄力时弦被拉开
+      const pull = pose.near[0] >= 6 ? 2 : 0;
+      pline(hx, hy - 10, hx - pull, hy, 1, "#d8c8a0");
+      pline(hx - pull, hy, hx, hy + 10, 1, "#d8c8a0");
+      pline(hx, hy - 10, hx + 2, hy - 4, 2, "#8a5a34");
+      pline(hx + 2, hy - 4, hx + 2, hy + 4, 2, "#8a5a34");
+      pline(hx + 2, hy + 4, hx, hy + 10, 2, "#8a5a34");
+      rect(hx, hy - 10, 2, 1, "#c9963a"); rect(hx, hy + 10, 2, 1, "#c9963a");
+      rect(hx + 1, hy - 1, 2, 3, "#5a3418");
+      if (pull) { rect(hx - 2, hy, 4, 1, "#fff2b8"); rect(hx - 4, hy, 2, 1, "#d7dde3"); }
       return;
     }
     if (weapon === "staff") {
@@ -7893,7 +8628,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const fore = look.sleeve === "short" ? (isFar ? pal.s : pal.S) : upper;
     pline(sx, sy, ex, ey, 2, upper);
     pline(ex, ey, hx, hy, 2, fore);
-    if (look.pauldron) rect(sx - 1, sy - 1, 3, 2, isFar ? pal.m : pal.M);
+    if (look.pauldron !== false) rect(sx - 1, sy - 1, 3, 2, isFar ? pal.m : pal.M);
     let handColor = isFar ? pal.s : pal.S;
     if (look.hand === "wrap") handColor = pal.W;
     else if (look.weapon === "gauntlet") handColor = isFar ? pal.m : pal.M;
@@ -7901,6 +8636,64 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (isFar && look.weapon === "dual" && pose.near[0] >= 4) drawPistol(hx, hy, Math.floor(time * 20) % 3 === 1);
     if (isFar && look.weapon === "cannon" && pose.near[0] >= 4) rect(hx - 1, hy - 1, 3, 3, "#727c87");
     if (!isFar) drawWeapon(look, pal, hx, hy, pose, time);
+  }
+  // 猎装层：胸前斜挎带 + 腰带 + 侧挂小包。所有角色共用，统一「猎人」气质。
+  function drawMantle(pal) {
+    const cloth = pal.a || "#4a5236";
+    const clothHi = pal.A || "#66704c";
+    const fur = pal.W || "#d8cdb0";
+    const furD = pal.w || "#b3a888";
+    // 毛领与肩惧
+    rect(4, 11, 12, 2, furD);
+    rect(5, 10, 10, 1, fur);
+    rect(6, 10, 2, 1, "#fffaf0"); rect(11, 10, 2, 1, "#fffaf0");
+    rect(3, 13, 3, 3, cloth); rect(14, 13, 3, 3, cloth);
+    rect(4, 12, 12, 2, cloth);
+    rect(4, 12, 12, 1, clothHi);
+    // 骨扣与皮绳
+    rect(9, 13, 2, 2, pal.Y || "#d8cdb0");
+    rect(10, 13, 1, 1, pal.G || "#d9a441");
+    pline(5, 14, 8, 16, 1, pal.l || "#7a4e2c");
+  }
+  function drawHunterKit(pal) {
+    const leather = pal.l || "#8a5a34";
+    const leatherHi = pal.L || "#b07a4a";
+    const buckle = pal.G || "#f0c75a";
+    pline(13, 12, 7, 19, 1, leather);
+    rect(9, 15, 1, 1, buckle);
+    rect(5, 19, 10, 2, leather);
+    rect(5, 19, 10, 1, leatherHi);
+    rect(9, 19, 2, 2, buckle);
+    rect(10, 19, 1, 1, "#fff2b8");
+    rect(3, 18, 3, 4, leather);
+    rect(3, 18, 3, 1, leatherHi);
+    rect(4, 20, 1, 1, buckle);
+    // 兽骨护符：胸前的狩猎战利品，给剪影加一点“猎人”信息
+    const bone = pal.Y || "#d8cdb0";
+    const boneD = pal.y || "#b3a888";
+    rect(11, 13, 2, 2, bone);
+    rect(11, 14, 2, 1, boneD);
+    rect(12, 13, 1, 1, pal.E || "#241a14");
+    pline(12, 15, 12, 16, 1, boneD);
+    // 腰带下挂的两颗獗牙
+    rect(14, 21, 1, 2, bone);
+    rect(13, 22, 1, 1, boneD);
+    rect(15, 21, 1, 1, boneD);
+  }
+  // 圆盾：平时挂在大腿外侧，使用「守护反击」时举到胸前
+  function drawShield(pal, raised) {
+    if (raised) {
+      rect(10, 11, 8, 10, pal.l);
+      rect(11, 12, 6, 8, pal.M);
+      rect(11, 12, 6, 1, "#ffffff");
+      rect(13, 14, 2, 4, pal.X);
+      rect(12, 16, 4, 1, pal.X);
+      rect(13, 15, 2, 2, pal.G);
+    } else {
+      rect(15, 21, 4, 5, pal.l);
+      rect(16, 22, 2, 3, pal.M);
+      rect(16, 22, 2, 1, pal.X);
+    }
   }
   function drawCoatTails(pal, run) {
     const sway = run >= 0 ? -2 : 0;
@@ -7961,6 +8754,9 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       }
     }
   }
+  function isMatureVisual() {
+    return typeof document !== "undefined" && !!document.body && document.body.classList.contains("mature-visual");
+  }
   // 组装一个职业模型。run = 跑步帧（0-3），-1 表示使用姿势自带的腿部帧
   function drawHeroModel(cls, poseName, run, time, opts = {}) {
     const look = cls.look;
@@ -7971,6 +8767,9 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (running) { const sw = run % 2 ? 2 : -2; near = [sw, 9]; far = [-sw, 9]; }
     const legs = running ? ["runA", "pass", "runB", "pass"][run & 3] : pose.legs;
     const bob = running ? (run % 2 ? -1 : 0) : (poseName === "idle" && !pose.blade && !pose.cast && Math.floor(time * 2) % 2 ? 1 : 0);
+    const mature = !opts.portrait && isMatureVisual();
+    // 冷峻画风：以脚底为锚点纵向拉长、横向收窄，碰撞与招式节奏不变
+    if (mature) { ctx.save(); ctx.translate(0, 30); ctx.scale(0.92, 1.10); ctx.translate(0, -30); }
     // 后层
     if (HERO_HAIR_BACK[look.hair]) blit(HERO_HAIR_BACK[look.hair], 0, 2, pal);
     if (look.coat) drawCoatTails(pal, running ? run : -1);
@@ -7986,29 +8785,403 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     ctx.save();
     ctx.translate(0, bob);
     blit(HERO_OUTFIT[look.outfit], 0, 11, pal);
+    if (look.mantle) drawMantle(pal);
+    drawHunterKit(pal);
     blit(HERO_FACE, 0, 0, pal);
     if (look.hair && HERO_HAIR[look.hair]) blit(HERO_HAIR[look.hair], 0, 0, pal);
+    if (look.beard) { rect(5, 8, 10, 3, look.H || pal.h); rect(6, 8, 8, 1, pal.s); }
+    if (look.glasses) {
+      rect(4, 5, 12, 1, "#3a4450");
+      rect(5, 6, 3, 2, "rgba(160,220,255,0.45)");
+      rect(12, 6, 3, 2, "rgba(160,220,255,0.45)");
+    }
     if (look.hat && HERO_HAT[look.hat]) blit(HERO_HAT[look.hat], 0, 0, pal);
+    if (look.shield) drawShield(pal, poseName === "guard" || poseName === "guardHold");
     drawArm(16, 12, near, pal, look, false, pose, time);
     ctx.restore();
+    if (mature) ctx.restore();
     if (!opts.ghost) drawHeroAura(cls, look, time);
   }
   const portraitCache = Object.create(null);
-  // 侧面板用的立绘：把模型放大 scale 倍画到独立画布再导出 dataURL
+  // 侧面板用的立绘：与游戏内同一套逐帧骨骼模型（成人比例），失败回退旧拼装
   function heroPortrait(clsId, poseName = "idle", scale = 5) {
     const key = `${clsId}:${poseName}:${scale}`;
     if (portraitCache[key]) return portraitCache[key];
     const cls = typeof clsId === "object" && clsId ? clsId : CLASSES[clsId] || CLASSES.base;
     const canvas = document.createElement("canvas");
     canvas.width = 20 * scale; canvas.height = 30 * scale;
-    const previous = ctx;
-    ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    ctx.scale(scale, scale);
-    drawHeroModel(cls, poseName, -1, 1.3, {});
-    ctx = previous;
+    const c2 = canvas.getContext("2d");
+    c2.imageSmoothingEnabled = false;
+    let drawn = false;
+    if (window.HeroAnim && window.HeroAnim.ready()) {
+      try {
+        const clip = window.HeroAnim.locoFor(cls, "idle");
+        if (clip) {
+          c2.save();
+          c2.scale(scale, scale);
+          if (isMatureVisual()) { c2.translate(0, 30); c2.scale(0.92, 1.10); c2.translate(0, -30); }   // 立绘同步成年向拉伸
+          window.HeroAnim.blitClip(c2, clip, 0.35, 1);
+          c2.restore();
+          drawn = true;
+        }
+      } catch (e) { drawn = false; }
+    }
+    if (!drawn) {
+      const previous = ctx;
+      ctx = c2;
+      ctx.scale(scale, scale);
+      drawHeroModel(cls, poseName, -1, 1.3, { portrait: true });
+      ctx = previous;
+    }
     portraitCache[key] = canvas.toDataURL();
     return portraitCache[key];
+  }
+
+  // 右侧对话小剧场的像素半身立绘：64×64，按心情重画眼睛/眉毛/嘴，按动作加手势。
+  const NPC_LOOKS = {
+    liya: { skin: "#f2c9a0", skinD: "#c98f66", hair: "#e8c87a", hairD: "#b98d3e", outfit: "#3f5a8a", outfitD: "#2c4066", accent: "#8fd0ff", eye: "#3a5a8a", style: "ponytail", prop: "pauldron" },
+    mina: { skin: "#f4d3b0", skinD: "#cfa47e", hair: "#c9b8f0", hairD: "#8f7ac8", outfit: "#4a3a7a", outfitD: "#362a5c", accent: "#b48cff", eye: "#6a4aa8", style: "long", prop: "crystal" },
+    luoyi: { skin: "#e8b98a", skinD: "#bd8a5a", hair: "#6a4a2e", hairD: "#46301c", outfit: "#3a5a3a", outfitD: "#28422a", accent: "#8fdc7a", eye: "#4a7a3a", style: "short", prop: "coin" },
+    daila: { skin: "#f0c9a8", skinD: "#c99470", hair: "#a85a3a", hairD: "#7a3a24", outfit: "#8a4a3a", outfitD: "#643226", accent: "#ffcf5a", eye: "#7a3a2a", style: "bun", prop: "ladle" },
+    gus: { skin: "#d9a878", skinD: "#b07f50", hair: "#9a9a9a", hairD: "#6a6a6a", outfit: "#5a4a3a", outfitD: "#3e3226", accent: "#ff8a3c", eye: "#4a3a2a", style: "bald", prop: "hammer", beard: "#c8c8c8" },
+    pop: { skin: "#8fbf5a", skinD: "#649436", hair: "#3a5a2a", hairD: "#243c18", outfit: "#6a4a2a", outfitD: "#4a3218", accent: "#ffd75a", eye: "#e8d84a", style: "hood", prop: "pouch", ears: true, teeth: true },
+    luna: { skin: "#f2d0b8", skinD: "#c9a184", hair: "#3a3a4a", hairD: "#242432", outfit: "#3a3a5a", outfitD: "#28283e", accent: "#8fd0ff", eye: "#4a4a6a", style: "bob", prop: "clipboard", glasses: true }
+  };
+  const npcPortraitCache = Object.create(null);
+  const npcPortraitCanvasCache = Object.create(null);   // 对话大立绘直接复用同一张画布，避免 dataURL 异步
+  function npcPortrait(npc, mood = "neutral", action = "none") {
+    const id = npc?.id || "unknown";
+    const MATURE = isMatureVisual();
+    const key = `${id}:${mood}:${action}:${MATURE ? "m" : "c"}`;
+    if (npcPortraitCache[key]) return npcPortraitCache[key];
+    const L = NPC_LOOKS[id] || NPC_LOOKS.liya;
+    const canvas = document.createElement("canvas");
+    canvas.width = 64; canvas.height = 64;
+    const g = canvas.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    const px = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x | 0, y | 0, w | 0, h | 0); };
+    const OUT = "#241610";
+    const INK = "#2a1a12";
+    const WHITE = "#fff8e8";
+    const BLUSH = "#e88a8a";
+    if (MATURE) {
+      // 立绘暗色氛围底：四周压暗，人物从暗背景里透出来，替代透明背景的平面感
+      const bg = g.createRadialGradient(32, 30, 10, 32, 32, 46);
+      bg.addColorStop(0, "rgba(14,11,9,0)");
+      bg.addColorStop(1, "rgba(14,11,9,0.62)");
+      g.fillStyle = bg;
+      g.fillRect(0, 0, 64, 64);
+    }
+
+    // 肩背与衣领
+    for (let y = 46; y < 64; y++) {
+      const half = MATURE ? 15 + Math.round((y - 46) * 0.95) : 11 + Math.round((y - 46) * 0.72);
+      px(32 - half, y, half * 2, 1, L.outfit);
+    }
+    px(13, 46, 38, 2, OUT);
+    px(15, 48, 34, 16, L.outfit);
+    px(15, 48, 34, 3, L.outfitD);
+    px(24, 47, 16, 3, L.outfitD);
+    if (MATURE) {
+      // 衣褶与锁骨：成熟体的衣料要有垂坠感，不再是平面色块
+      px(22, 52, 2, 12, L.outfitD);
+      px(40, 52, 2, 12, L.outfitD);
+      px(27, 49, 10, 1, L.outfitD);
+      px(25, 51, 14, 1, "rgba(255,232,200,0.12)");
+    }
+    px(29, 42, 6, MATURE ? 9 : 7, L.skinD);
+    px(29, 42, 5, MATURE ? 8 : 6, L.skin);
+    if (MATURE) px(29, 42, 5, 2, L.skinD);   // 下颌投在颈上的阴影
+    if (MATURE) {
+      // 更宽的肩线与硬领口，拉开头肩比，不改变角色年龄设定
+      px(10, 49, 4, 12, OUT); px(11, 50, 3, 11, L.outfitD);
+      px(50, 49, 4, 12, OUT); px(50, 50, 3, 11, L.outfitD);
+      px(26, 46, 12, 2, OUT); px(28, 46, 8, 2, L.outfitD);
+    }
+
+    // 后发（长发/马尾在头后先铺一层）
+    if (L.style === "long" || L.style === "bob" || L.style === "ponytail") {
+      px(17, 14, 30, 28, OUT);
+      px(19, 16, 26, 24, L.hairD);
+      if (L.style === "long") { px(17, 26, 7, 16, OUT); px(19, 25, 5, 15, L.hairD); px(42, 26, 7, 16, OUT); px(42, 25, 5, 15, L.hairD); }
+      if (L.style === "bob") { px(17, 26, 7, 12, OUT); px(19, 25, 5, 11, L.hairD); px(42, 26, 7, 12, OUT); px(42, 25, 5, 11, L.hairD); }
+    }
+
+    // 头与耳朵
+    px(21, 13, 22, 2, OUT);
+    px(19, 15, 26, 20, OUT);
+    px(19, 23, 26, 14, OUT);
+    px(21, 37, 22, 3, OUT);
+    px(22, 15, 20, 23, L.skin);
+    px(20, 22, 24, 14, L.skin);
+    px(22, 36, 20, 2, L.skinD);
+    px(18, 26, 3, 6, OUT);
+    px(43, 26, 3, 6, OUT);
+    px(19, 27, 2, 4, L.skinD);
+    px(43, 27, 2, 4, L.skinD);
+    if (L.ears) {
+      px(13, 22, 6, 4, OUT); px(14, 22, 5, 3, L.skinD); px(11, 25, 4, 7, OUT); px(12, 25, 3, 6, L.skinD);
+      px(45, 22, 6, 4, OUT); px(45, 22, 5, 3, L.skinD); px(49, 25, 4, 7, OUT); px(49, 25, 3, 6, L.skinD);
+    }
+
+    // 头发
+    if (L.style === "bald") {
+      px(23, 16, 6, 2, L.skinD);
+      px(23, 40, 18, 4, OUT); px(24, 40, 16, 3, L.beard || L.hair);
+      px(23, 36, 4, 4, L.beard || L.hair); px(37, 36, 4, 4, L.beard || L.hair);
+      px(31, 38, 2, 2, L.skinD);
+    } else if (L.style === "hood") {
+      px(17, 10, 30, 8, OUT); px(19, 12, 26, 6, L.outfitD);
+      px(15, 16, 6, 24, OUT); px(17, 17, 4, 22, L.outfitD);
+      px(43, 16, 6, 24, OUT); px(43, 17, 4, 22, L.outfitD);
+      px(20, 17, 4, 8, L.hair); px(40, 17, 4, 8, L.hair);
+    } else {
+      px(21, 11, 22, 8, OUT);
+      px(22, 12, 20, 6, L.hair);
+      px(19, 17, 4, 13, OUT); px(41, 17, 4, 13, OUT);
+      px(20, 17, 3, 12, L.hair); px(41, 17, 3, 12, L.hair);
+      px(24, 12, 10, 2, L.hairD);
+      if (L.style === "ponytail") {
+        px(43, 16, 7, 17, OUT); px(44, 17, 5, 15, L.hairD); px(47, 20, 4, 11, L.hair);
+      } else if (L.style === "bun") {
+        px(27, 5, 10, 7, OUT); px(28, 6, 8, 5, L.hairD); px(30, 7, 4, 2, L.hair);
+      } else if (L.style === "short") {
+        px(21, 14, 5, 4, L.hair); px(38, 14, 5, 4, L.hair);
+      }
+    }
+
+    if (MATURE && L.style !== "bald" && L.style !== "hood") {
+      px(22, 18, 20, 2, L.skinD);   // 刘海在额头上投下的阴影
+    }
+
+    // 表情：眉毛
+    if (mood === "angry") { px(24, 23, 4, 1, INK); px(28, 24, 2, 1, INK); px(36, 24, 2, 1, INK); px(38, 23, 4, 1, INK); }
+    else if (mood === "sad") { px(25, 24, 4, 1, INK); px(24, 25, 2, 1, INK); px(35, 24, 4, 1, INK); px(38, 25, 2, 1, INK); }
+    else if (mood === "surprise") { px(25, 22, 4, 1, INK); px(36, 22, 4, 1, INK); }
+    else if (mood === "think") { px(25, 23, 4, 1, INK); px(36, 24, 4, 1, INK); }
+    else if (mood === "proud" || mood === "flirty") { px(25, 23, 4, 1, INK); px(36, 23, 4, 1, INK); }
+    else { px(25, 24, 4, 1, L.hairD); px(36, 24, 4, 1, L.hairD); }
+
+    // 表情：眼睛
+    if (mood === "laugh") {
+      px(25, 28, 4, 1, INK); px(26, 27, 1, 1, INK); px(27, 27, 1, 1, INK);
+      px(36, 28, 4, 1, INK); px(37, 27, 1, 1, INK); px(38, 27, 1, 1, INK);
+    } else if (mood === "proud") {
+      px(25, 28, 4, 1, INK); px(36, 28, 4, 1, INK);
+    } else if (mood === "flirty") {
+      px(25, 28, 4, 1, INK); px(36, 27, 4, 2, WHITE); px(38, 28, 1, 1, L.eye);
+    } else if (mood === "surprise") {
+      px(24, 26, 5, 5, OUT); px(25, 27, 3, 3, WHITE); px(26, 28, 1, 1, L.eye);
+      px(35, 26, 5, 5, OUT); px(36, 27, 3, 3, WHITE); px(37, 28, 1, 1, L.eye);
+    } else if (mood === "shy") {
+      px(25, 28, 3, 2, INK); px(37, 28, 3, 2, INK); px(26, 28, 1, 1, WHITE); px(38, 28, 1, 1, WHITE);
+      if (MATURE) { px(26, 29, 2, 1, L.skin); px(38, 29, 2, 1, L.skin); }
+    } else if (mood === "sad") {
+      px(25, 28, 3, 2, INK); px(26, 29, 1, 1, WHITE); px(37, 28, 3, 2, INK); px(38, 29, 1, 1, WHITE);
+    } else if (mood === "think") {
+      px(26, 27, 3, 2, INK); px(37, 28, 3, 2, INK); px(27, 27, 1, 1, WHITE); px(38, 28, 1, 1, WHITE);
+    } else if (MATURE) {
+      // 冷峻画风：眼睛压扁一像素，降低圆润感；不做任何性化处理
+      px(25, 28, 3, 2, INK); px(37, 28, 3, 2, INK);
+      px(26, 28, 1, 1, WHITE); px(38, 28, 1, 1, WHITE);
+      px(25, 26, 3, 1, L.hairD); px(37, 26, 3, 1, L.hairD);
+    } else {
+      px(25, 27, 3, 3, INK); px(37, 27, 3, 3, INK);
+      px(26, 27, 1, 1, WHITE); px(38, 27, 1, 1, WHITE);
+    }
+
+    // 眼镜
+    if (L.glasses) {
+      px(23, 25, 7, 1, "#c9a15a"); px(23, 31, 7, 1, "#c9a15a");
+      px(23, 25, 1, 7, "#c9a15a"); px(29, 25, 1, 7, "#c9a15a");
+      px(35, 25, 7, 1, "#c9a15a"); px(35, 31, 7, 1, "#c9a15a");
+      px(35, 25, 1, 7, "#c9a15a"); px(41, 25, 1, 7, "#c9a15a");
+      px(30, 28, 5, 1, "#c9a15a");
+    }
+
+    // 鼻子与嘴
+    px(32, 31, 2, 3, L.skinD);
+    if (mood === "laugh") {
+      px(29, 34, 7, 5, OUT); px(30, 35, 5, 3, "#5a2020"); px(31, 37, 3, 1, "#d86a6a"); px(30, 35, 5, 1, WHITE);
+    } else if (mood === "surprise") {
+      px(30, 34, 5, 5, OUT); px(31, 35, 3, 3, "#5a2020");
+    } else if (mood === "sad") {
+      px(29, 36, 7, 1, INK); px(28, 35, 1, 1, INK); px(36, 35, 1, 1, INK);
+    } else if (mood === "angry") {
+      px(29, 36, 7, 1, INK); px(28, 35, 1, 2, INK); px(36, 35, 1, 2, INK);
+    } else if (mood === "smirk" || mood === "flirty" || mood === "proud") {
+      px(29, 35, 6, 1, INK); px(35, 34, 1, 1, INK);
+    } else if (mood === "shy") {
+      px(31, 35, 3, 1, INK);
+    } else if (mood === "think") {
+      px(30, 35, 3, 1, INK);
+    } else if (MATURE) {
+      px(31, 35, 2, 1, INK);
+    } else {
+      px(30, 35, 4, 1, INK);
+    }
+
+    if (MATURE) {
+      // 硬阴影下颌 + 收窄的下巴尖，减少圆润感
+      px(23, 36, 3, 3, L.skinD); px(38, 36, 3, 3, L.skinD); px(26, 39, 12, 1, L.skinD);
+      px(30, 40, 5, 1, L.skinD); px(31, 41, 3, 1, L.skinD);
+    }
+
+    // 腮红与尖牙
+    if (mood === "shy" || mood === "flirty" || (!MATURE && mood === "laugh")) {
+      px(22, 32, 3, 1, MATURE ? "#c98a80" : BLUSH); px(40, 32, 3, 1, MATURE ? "#c98a80" : BLUSH);
+    }
+    if (L.teeth) {
+      px(31, 37, 1, 2, WHITE); px(34, 37, 1, 2, WHITE);
+    }
+
+    // 身份小道具
+    if (L.prop === "pauldron") {
+      px(13, 49, 10, 9, OUT); px(14, 50, 8, 7, "#c9ccd6"); px(15, 51, 6, 1, "#ffffff"); px(17, 55, 3, 1, L.accent);
+      px(46, 52, 3, 9, OUT); px(47, 52, 1, 8, "#eef2f5"); px(45, 59, 5, 1, "#c9963a");
+    } else if (L.prop === "crystal") {
+      px(47, 8, 6, 8, OUT); px(48, 9, 4, 2, L.accent); px(49, 11, 3, 3, L.accent); px(50, 14, 1, 2, L.accent); px(49, 10, 1, 1, WHITE);
+    } else if (L.prop === "coin") {
+      px(45, 54, 8, 8, OUT); px(46, 55, 6, 6, "#e8c05a"); px(48, 56, 2, 4, "#fff2b8");
+    } else if (L.prop === "ladle") {
+      px(46, 51, 3, 12, OUT); px(47, 51, 1, 11, "#8a5a34"); px(43, 47, 8, 5, OUT); px(44, 48, 6, 3, "#9aa0a8");
+    } else if (L.prop === "hammer") {
+      px(46, 50, 3, 13, OUT); px(47, 50, 1, 12, "#8a5a34"); px(41, 46, 13, 6, OUT); px(42, 47, 11, 4, "#9aa0a8"); px(44, 48, 7, 1, "#ffffff");
+    } else if (L.prop === "pouch") {
+      px(11, 52, 10, 9, OUT); px(12, 53, 8, 7, "#8a5a34"); px(14, 52, 4, 2, "#c9963a"); px(15, 55, 2, 1, "#ffd75a");
+    } else if (L.prop === "clipboard") {
+      px(45, 49, 10, 13, OUT); px(46, 50, 8, 11, "#e8dcc4"); px(48, 53, 4, 1, "#8a6a4a"); px(48, 55, 4, 1, "#8a6a4a"); px(48, 57, 3, 1, "#8a6a4a");
+    }
+
+    // 动作手势（画在立绘边缘，避免遮住脸）
+    if (action === "wave") {
+      px(46, 34, 3, 15, OUT); px(47, 35, 1, 13, L.skinD); px(47, 27, 7, 7, OUT); px(48, 28, 5, 5, L.skin); px(50, 26, 1, 3, OUT); px(53, 27, 1, 3, OUT);
+    } else if (action === "point") {
+      px(46, 40, 8, 3, OUT); px(47, 41, 6, 1, L.skinD); px(52, 38, 3, 6, OUT); px(53, 39, 1, 4, L.skin);
+    } else if (action === "chin") {
+      px(39, 41, 7, 3, OUT); px(40, 42, 5, 1, L.skinD); px(37, 36, 5, 6, OUT); px(38, 37, 3, 4, L.skin);
+    } else if (action === "fist") {
+      px(45, 42, 8, 9, OUT); px(46, 43, 6, 7, L.skin); px(46, 44, 6, 1, L.skinD); px(46, 48, 6, 1, L.skinD);
+    } else if (action === "heart") {
+      px(24, 50, 6, 6, OUT); px(35, 50, 6, 6, OUT); px(25, 51, 4, 4, L.skin); px(36, 51, 4, 4, L.skin);
+      px(29, 46, 6, 2, "#ff6a8a"); px(28, 48, 7, 4, "#ff6a8a"); px(29, 52, 5, 3, "#ff6a8a"); px(30, 55, 3, 1, "#ff6a8a");
+    } else if (action === "shrug") {
+      px(8, 45, 5, 6, OUT); px(9, 46, 3, 4, L.skin); px(51, 45, 5, 6, OUT); px(52, 46, 3, 4, L.skin);
+    } else if (action === "cast") {
+      px(46, 37, 3, 12, OUT); px(47, 38, 1, 10, L.skinD); px(47, 32, 7, 7, OUT); px(48, 33, 5, 5, L.skin); px(49, 30, 2, 2, L.accent); px(52, 28, 1, 1, WHITE);
+    }
+
+    if (MATURE) {
+      // 电影侧光：右侧大幅压暗，左脸保留亮部，再加左缘冷色轮廓光
+      g.globalCompositeOperation = "source-atop";
+      const shadeGrad = g.createLinearGradient(38, 0, 64, 0);
+      shadeGrad.addColorStop(0, "rgba(12,9,7,0)");
+      shadeGrad.addColorStop(1, "rgba(12,9,7,0.46)");
+      g.fillStyle = shadeGrad;
+      g.fillRect(0, 0, 64, 64);
+      const rim = g.createLinearGradient(10, 0, 26, 0);
+      rim.addColorStop(0, "rgba(190,210,235,0.20)");
+      rim.addColorStop(1, "rgba(190,210,235,0)");
+      g.fillStyle = rim;
+      g.fillRect(0, 0, 26, 64);
+      g.globalCompositeOperation = "source-over";
+    }
+
+    npcPortraitCanvasCache[key] = canvas;
+    npcPortraitCache[key] = canvas.toDataURL();
+    return npcPortraitCache[key];
+  }
+  function npcPortraitCanvas(npc, mood = "neutral", action = "none") {
+    npcPortrait(npc, mood, action);   // 命中缓存则直接返回
+    const key = `${npc?.id || "unknown"}:${mood}:${action}:${isMatureVisual() ? "m" : "c"}`;
+    return npcPortraitCanvasCache[key] || null;
+  }
+  // ---------- 对话大立绘：画布内覆盖层（参考《月瘴症》木屋对话） ----------
+  const DIALOGUE_MOOD = { neutral: "平静", laugh: "笑场", shy: "害羞", angry: "炸毛", think: "盘算", surprise: "震惊", sad: "低落", flirty: "撩人", proud: "得意" };
+  function openNpcDialogue(npc) {
+    if (!npc) return;
+    game.dialogue = {
+      npcId: npc.id,
+      name: npc.name,
+      cls: ADV_CLASSES[npc.cls]?.name || "",
+      text: game.npcLine || (npc.lines && npc.lines[0]) || "……",
+      mood: game.npcMood || "neutral",
+      action: game.npcAction || "none",
+      shown: 0, full: false, lastDraw: 0
+    };
+    playSound("tab");
+  }
+  function advanceDialogue() {
+    const d = game.dialogue;
+    if (!d) return;
+    if (!d.full) { d.shown = d.text.length; d.full = true; }
+    else closeDialogue();
+  }
+  function closeDialogue() {
+    if (!game.dialogue) return;
+    game.dialogue = null;
+    playSound("close");
+  }
+  function drawDialogueOverlay() {
+    const d = game.dialogue;
+    if (!d) return;
+    uiButtons.length = 0;
+    const now = performance.now();
+    const dt = d.lastDraw ? Math.min(0.05, (now - d.lastDraw) / 1000) : 0.016;
+    d.lastDraw = now;
+    if (!d.full) {
+      d.shown = Math.min(d.text.length, d.shown + dt * 34);
+      if (d.shown >= d.text.length) d.full = true;
+    }
+    // 背景压暗 + 上下电影黑边（不覆盖对话框本体）
+    ctx.fillStyle = "rgba(6,5,12,0.42)";
+    ctx.fillRect(0, 0, BW, BH);
+    ctx.fillStyle = "rgba(5,4,9,0.9)";
+    ctx.fillRect(0, 0, BW, 16);
+    ctx.fillRect(0, 250, BW, BH - 250);
+    // 大立绘：左侧 2 倍整数放大（nearest），底边压在对话框之后
+    const portrait = npcPortraitCanvas({ id: d.npcId }, d.mood, d.action);
+    const px0 = 6, py0 = 70, ps = 128;
+    lightPool(px0 + ps / 2, py0 + ps * 0.74, 88, "#ffd98a", 0.12);
+    if (portrait) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(portrait, px0, py0, ps, ps);
+      ctx.restore();
+    }
+    // 对话框
+    const bx = 138, by = 196, bw2 = 332, bh2 = 62;
+    ctx.fillStyle = "rgba(12,9,16,0.94)";
+    ctx.fillRect(bx, by, bw2, bh2);
+    box(bx, by, bw2, bh2, C.brass1);
+    box(bx + 2, by + 2, bw2 - 4, bh2 - 4, "rgba(122,85,32,0.55)");
+    rect(bx + 4, by + 4, bw2 - 8, 1, "rgba(255,228,166,0.16)");
+    // 名牌
+    const accent = NPC_LOOKS[d.npcId]?.accent || C.brass0;
+    const nameW = measure(d.name, 12);
+    const sub = `${d.cls} · ${DIALOGUE_MOOD[d.mood] || "平静"}`;
+    const subW = measure(sub, 12);
+    ctx.fillStyle = "rgba(26,17,10,0.95)";
+    ctx.fillRect(bx + 6, by - 18, nameW + subW + 32, 18);
+    box(bx + 6, by - 18, nameW + subW + 32, 18, accent);
+    text(d.name, bx + 12, by - 16, "#fff0c8", 12);
+    text(sub, bx + 12 + nameW + 10, by - 14, C.uiMuted, 12);
+    // 打字机正文（中文字宽约 12px，按 24 字换行）
+    const shownText = d.text.slice(0, Math.floor(d.shown));
+    let line = "", ly = by + 9;
+    for (const ch of shownText) {
+      if (line.length >= 24) { text(line, bx + 10, ly, C.uiText, 12); line = ""; ly += 16; }
+      line += ch;
+    }
+    if (line) text(line, bx + 10, ly, C.uiText, 12);
+    // CONTINUE ▼：正文打完后呼吸闪烁
+    if (d.full) {
+      const blink = 0.5 + 0.5 * Math.sin(game.time * 6);
+      ctx.globalAlpha = 0.45 + blink * 0.55;
+      text("CONTINUE ▼", bx + bw2 - 10, by + bh2 - 16, "#ffe7a8", 12, "right");
+      ctx.globalAlpha = 1;
+    }
+    text("E 推进 · Esc 结束", bx + 10, by + bh2 - 16, "rgba(194,173,134,0.75)", 12);
   }
   // 武器小图标（HUD 用）：按职业武器类型
   function iconWeapon(x, y, cls) {
@@ -8061,24 +9234,96 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
 
   // ---------- 静态图层：天空 / 远山 / 森林 ----------
-  function skyLayer() {
-    return cached("sky", BW, BH, () => {
-      const bands = [[0, 40, C.sky0], [40, 92, C.sky1], [92, 150, C.sky2], [150, BH, C.sky3]];
-      for (const [y0, y1, col] of bands) rect(0, y0, BW, y1 - y0, col);
-      [[34, C.sky1], [86, C.sky2], [144, C.sky3]].forEach(([y, col], i) => dither(0, y, BW, 6, col, i));
-      // 像素太阳：逐行宽度模拟圆形，外加一层柔光
-      for (let dy = -14; dy <= 14; dy++) {
-        const width = Math.round(Math.sqrt(196 - dy * dy) * 2);
-        rect(92 - width / 2, 52 + dy, width, 1, dy < -5 ? "#fff7da" : "#ffe9a8");
-      }
-      for (let ring = 1; ring <= 3; ring++) {
-        for (let dy = -14 - ring * 3; dy <= 14 + ring * 3; dy++) {
-          const radius = 14 + ring * 3;
-          const width = Math.round(Math.sqrt(Math.max(0, radius * radius - dy * dy)) * 2);
-          rect(92 - width / 2, 52 + dy, width, 1, `rgba(255,240,190,${0.05 - ring * 0.012})`);
+  // 分时段天空：三张预烘焙层（白昼 / 黄昏 / 夜晚），按 dayClock 交叉淡入。
+  const SKY_THEMES = {
+    day:   ["#2f4f7a", "#496d92", "#6c8fa8", "#93aeb8", "#bcc7ba", "#d9d3b6"],
+    dusk:  ["#2b2f5e", "#4a4576", "#7d5a78", "#b06f68", "#dd9366", "#efbe86"],
+    night: ["#070b1c", "#0f1730", "#182246", "#243055", "#33405f", "#4a5268"]
+  };
+  function skySheet(kind) {
+    return cached(`sky-${kind}`, BW, BH, () => {
+      const bands = SKY_THEMES[kind];
+      const step = BH / bands.length;
+      bands.forEach((color, i) => {
+        const y0 = Math.round(i * step), y1 = Math.round((i + 1) * step);
+        rect(0, y0, BW, y1 - y0, color);
+        if (i > 0) dither(0, y0 - 3, BW, 6, color, i);
+      });
+      // 地平线辉光：白昼淡、黄昏浓、夜晚冷
+      const glow = kind === "dusk" ? "rgba(255,176,104,0.34)" : kind === "day" ? "rgba(255,240,200,0.12)" : "rgba(120,150,220,0.08)";
+      const g = ctx.createLinearGradient(0, BH * 0.42, 0, BH);
+      g.addColorStop(0, "rgba(255,255,255,0)");
+      g.addColorStop(0.72, glow);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, BH * 0.42, BW, BH * 0.58);
+      if (kind === "night") {
+        // 星点与淡银河：烘焙进层里，帧内不再逐点重算
+        for (let i = 0; i < 130; i++) {
+          const x = (i * 97 + 31) % BW;
+          const y = 2 + ((i * 53 + 11) % Math.round(BH * 0.6));
+          const s = seeded(i * 3.7);
+          if (s < 0.34) continue;
+          ctx.fillStyle = `rgba(226,232,255,${0.16 + s * 0.55})`;
+          ctx.fillRect(x, y, s > 0.94 ? 2 : 1, 1);
         }
+        ctx.fillStyle = "rgba(160,176,230,0.05)";
+        for (let i = 0; i < 54; i++) ctx.fillRect((i * 61) % BW, 18 + ((i * 17) % 118), 9, 1);
       }
     });
+  }
+  function skyState(phase) {
+    const p = clamp(phase, 0, 1);
+    if (p < 0.06) return { base: "night", overlay: "day", t: p / 0.06 };            // 黎明
+    if (p < 0.5) return { base: "day", overlay: null, t: 0 };                        // 白昼
+    if (p < 0.58) return { base: "day", overlay: "dusk", t: (p - 0.5) / 0.08 };      // 白日→黄昏
+    if (p < 0.7) return { base: "dusk", overlay: null, t: 0 };                       // 黄昏
+    if (p < 0.8) return { base: "dusk", overlay: "night", t: (p - 0.7) / 0.1 };      // 黄昏→夜晚
+    return { base: "night", overlay: null, t: 0 };                                   // 夜晚
+  }
+  function drawSky(phase) {
+    const s = skyState(phase);
+    ctx.drawImage(skySheet(s.base), 0, 0);
+    if (s.overlay && s.t > 0.002) {
+      ctx.save();
+      ctx.globalAlpha = clamp(s.t, 0, 1);
+      ctx.drawImage(skySheet(s.overlay), 0, 0);
+      ctx.restore();
+    }
+  }
+  // 日月：太阳左升右落，月亮夜间反向划弧；都在远山之前绘制，会被山体自然遮挡
+  function celestial(phase) {
+    const disc = (cx, cy, r, top, bottom) => {
+      for (let dy = -r; dy <= r; dy++) {
+        const w = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)) * 2);
+        rect(cx - w / 2, cy + dy, w, 1, dy < -r * 0.2 ? top : bottom);
+      }
+    };
+    if (phase > 0.04 && phase < 0.68) {
+      const t = clamp((phase - 0.04) / 0.64, 0, 1);
+      const x = Math.round(26 + t * 428);
+      const y = Math.round(170 - Math.sin(t * Math.PI) * 132);
+      const warm = phase > 0.5;
+      lightPool(x, y, warm ? 68 : 52, warm ? "#ff9a4a" : "#ffe9a8", warm ? 0.16 : 0.11);
+      disc(x, y, warm ? 10 : 9, "#fff8dc", warm ? "#ffb15a" : "#ffe9a8");
+    }
+    let mt = -1;
+    if (phase >= 0.7) mt = (phase - 0.7) / 0.3;
+    else if (phase < 0.06) mt = phase / 0.06;
+    if (mt >= 0) {
+      const x = Math.round(phase >= 0.7 ? 402 - mt * 350 : 52 - mt * 34);
+      const y = Math.round(phase >= 0.7 ? 158 - Math.sin(mt * Math.PI) * 116 : 158 + mt * 40);
+      lightPool(x, y, 56, "#cdd8ff", 0.10);
+      disc(x, y, 8, "#f2f4ff", "#cfd6ee");
+      rect(x - 3, y - 2, 3, 2, "rgba(150,160,200,0.45)");
+      rect(x + 2, y + 1, 2, 2, "rgba(150,160,200,0.35)");
+    }
+  }
+  function nightWeight(phase) {
+    if (phase < 0.06) return 1 - phase / 0.06;
+    if (phase < 0.7) return 0;
+    if (phase < 0.8) return (phase - 0.7) / 0.1;
+    return 1;
   }
   function pixelMountain(cx, top, width, base, light, dark, cap) {
     for (let y = top; y < base; y += 3) {
@@ -8088,17 +9333,44 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       if (y < top + (base - top) * 0.16) rect(cx - half, y, half * 2, 3, cap);
     }
   }
-  function mountainLayer() {
-    return cached("mountains", 960, BH, () => {
-      const far = [[30, 130, 240], [190, 100, 220], [340, 150, 300], [520, 90, 260], [710, 140, 280], [880, 110, 220]];
-      far.forEach(([x, top, w]) => pixelMountain(x, top, w, 218, C.mountFar, C.mountFarDark, C.snow));
-      const near = [[110, 165, 260], [300, 150, 300], [500, 170, 320], [760, 158, 280], [930, 170, 200]];
-      near.forEach(([x, top, w]) => pixelMountain(x, top, w, 218, C.mountNear, C.mountNearDark, null));
-      rect(0, 214, 960, 4, C.forestFar);
+  // 三层远山：越远越淡、雪帽越明显；层间用雾带拉开空气透视
+  const MOUNT_THEMES = {
+    far:  { base: 208, light: "#5b7286", dark: "#4b6072", cap: "#d6dcd8" },
+    mid:  { base: 214, light: "#44596a", dark: "#384a5a", cap: "#aebbb8" },
+    near: { base: 221, light: "#2f424d", dark: "#263741", cap: null }
+  };
+  function mountainSheet(layer) {
+    return cached(`mount-${layer}`, 960, BH, () => {
+      const th = MOUNT_THEMES[layer];
+      if (layer === "far") {
+        [[30, 96, 260], [200, 76, 240], [352, 116, 300], [532, 70, 270], [722, 108, 290], [882, 84, 240]]
+          .forEach(([x, top, w]) => pixelMountain(x, top, w, th.base, th.light, th.dark, th.cap));
+        rect(0, 150, 960, 10, "rgba(200,208,214,0.10)");
+      } else if (layer === "mid") {
+        [[80, 132, 280], [280, 118, 300], [480, 138, 320], [720, 126, 290], [910, 140, 220]]
+          .forEach(([x, top, w]) => pixelMountain(x, top, w, th.base, th.light, th.dark, th.cap));
+      } else {
+        [[60, 158, 240], [240, 150, 280], [460, 162, 300], [700, 154, 270], [900, 166, 200]]
+          .forEach(([x, top, w]) => pixelMountain(x, top, w, th.base, th.light, th.dark, null));
+        rect(0, 202, 960, 8, "rgba(30,44,52,0.16)");
+      }
     });
+  }
+  function mountainHaze(phase) {
+    const warm = phase > 0.5 && phase < 0.72;
+    const rgb = warm ? "255,176,120" : "196,208,220";
+    const a = warm ? 0.1 : 0.055;
+    const g = ctx.createLinearGradient(0, 138, 0, 200);
+    g.addColorStop(0, `rgba(${rgb},0)`);
+    g.addColorStop(0.5, `rgba(${rgb},${a})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 138, BW, 62);
   }
   function forestLayer() {
     return cached("forest", 960, BH, () => {
+      // 林线分两层：后排更淡更矮，前排压暗，和远山形成空气透视
+      for (let x = -20; x < 980; x += 52) blob(x, 198 + Math.round(seeded(x * 1.7) * 7), 30, 14, C.forestFar);
       for (let x = -20; x < 980; x += 46) blob(x, 206 + Math.round(seeded(x) * 6), 34, 16, C.forestFar);
       rect(712, 118, 12, 100, C.giantTree);
       rect(716, 118, 3, 100, C.giantLeaf);
@@ -8115,6 +9387,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
 
   // ---------- 城镇：静态场景 ----------
   const TOWN_GROUND = 225;
+  const TOWN_FRONTAGE = 211;   // 建筑门面底线 = 街道后走道的后沿（建筑立在街道尽头，HD-2D 层序）
   const TOWN_WINDOWS = [];
   function paintTree(x, ground, variant, small = false) {
     if (small) {
@@ -8195,9 +9468,9 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     paintWindow(x + 98, y + 18, false);
     paintSign(x + 52, y + 8, "旅店", 40);
     rect(x + 50, y + 6, 2, 2, C.brass1); rect(x + 92, y + 6, 2, 2, C.brass1);
-    paintBarrel(x + w + 4, TOWN_GROUND);
-    paintCrate(x - 22, TOWN_GROUND);
-    paintCrate(x - 20, TOWN_GROUND - 12, 10);
+    paintBarrel(x + w + 4, TOWN_FRONTAGE);
+    paintCrate(x - 22, TOWN_FRONTAGE);
+    paintCrate(x - 20, TOWN_FRONTAGE - 12, 10);
   }
   function paintShop() {
     const x = 250, y = 136, w = 190;
@@ -8223,7 +9496,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     rect(x + 70, y + 58, 10, 8, C.bone1); rect(x + 72, y + 60, 2, 2, C.boneDark); rect(x + 76, y + 60, 2, 2, C.boneDark);
     paintSign(x + 65, y - 30, "冒险者商店", 72, C.wood1);
     rect(x + 64, y - 32, 2, 20, C.woodDark); rect(x + 136, y - 32, 2, 20, C.woodDark);
-    paintCrate(x + 4, TOWN_GROUND, 14); paintCrate(x + 6, TOWN_GROUND - 14, 10); paintSack(x + 164, TOWN_GROUND);
+    paintCrate(x + 4, TOWN_FRONTAGE, 14); paintCrate(x + 6, TOWN_FRONTAGE - 14, 10); paintSack(x + 164, TOWN_FRONTAGE);
     paintWindow(x + 14, y + 44, false); paintWindow(x + 156, y + 44, false);
   }
   function paintForge() {
@@ -8250,7 +9523,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     rect(x + 78, y + 50, 20, 4, C.iron2); rect(x + 74, y + 48, 8, 3, C.iron1); rect(x + 94, y + 48, 6, 3, C.iron1);
     rect(x + 80, y + 50, 16, 1, C.iron0);
     paintSign(x + 40, y + 8, "铁匠铺", 48, C.iron2);
-    paintBarrel(x + w + 6, TOWN_GROUND);
+    paintBarrel(x + w + 6, TOWN_FRONTAGE);
     rect(x + w + 2, TOWN_GROUND - 8, 8, 8, C.rock2); rect(x + w + 3, TOWN_GROUND - 9, 5, 2, C.rockHi);
   }
   function paintGate() {
@@ -8287,41 +9560,90 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   function townLayer() {
     return cached("town", TOWN_WIDTH / PX, BH, () => {
       const width = TOWN_WIDTH / PX;
-      rect(0, 196, width, 30, C.grass1);
+      // 草坪带：建筑身后的远处绿化（196..211）
+      rect(0, 196, width, 15, C.grass1);
       dither(0, 196, width, 6, C.grass0);
-      for (let x = 0; x < width; x += 24) rect(x + Math.round(seeded(x) * 12), 200 + Math.round(seeded(x + 1) * 14), 6, 2, C.grass2);
-      rect(0, 222, width, 3, C.grass2);
-      rect(0, TOWN_GROUND, width, BH - TOWN_GROUND, C.dirt0);
-      rect(0, TOWN_GROUND + 8, width, BH - TOWN_GROUND - 8, C.dirt1);
-      dither(0, TOWN_GROUND + 4, width, 6, C.dirt1);
-      dither(0, TOWN_GROUND + 22, width, 6, C.dirt2);
+      for (let x = 0; x < width; x += 24) rect(x + Math.round(seeded(x) * 12), 200 + Math.round(seeded(x + 1) * 12), 6, 2, C.grass2);
+      // 建筑先画：底沿被街道后走道盖住，读作「建筑立在街道尽头」（HD-2D 前后遮挡）
+      paintInn(); paintShop(); paintForge(); paintGate();
+      // 多层街道带：后 / 中 / 前三层明暗递进，脚部可及范围 211..248 全覆盖
+      const bandTop = TOWN_FRONTAGE, midY = 228, frontY = 245;
+      rect(0, bandTop, width, midY - bandTop, shade(C.dirt0, 0.8));
+      rect(0, midY, width, frontY - midY, C.dirt0);
+      rect(0, frontY, width, BH - frontY, C.dirt1);
+      rect(0, bandTop, width, 2, C.stoneDark);
+      dither(0, midY + 3, width, 5, C.dirt1);
+      dither(0, frontY + 3, width, 5, C.dirt2);
       for (let x = 0; x < width; x += 9) {
         const r = seeded(x * 3);
-        if (r < 0.55) rect(x + 2, TOWN_GROUND + 3 + Math.round(r * 36), 2 + Math.round(r * 3), 2, C.dirt2);
-        if (r > 0.9) rect(x, TOWN_GROUND + 10 + Math.round(r * 30), 3, 2, C.dirtDark);
+        if (r < 0.55) rect(x + 2, midY + 3 + Math.round(r * 28), 2 + Math.round(r * 3), 2, C.dirt2);
+        if (r > 0.9) rect(x, midY + 10 + Math.round(r * 26), 3, 2, C.dirtDark);
       }
+      // 建筑基座落影：把房子「压」在后走道上
+      const ao = ctx.createLinearGradient(0, bandTop + 2, 0, bandTop + 16);
+      ao.addColorStop(0, "rgba(8,9,16,0.36)");
+      ao.addColorStop(1, "rgba(8,9,16,0)");
+      ctx.fillStyle = ao;
+      ctx.fillRect(0, bandTop + 2, width, 14);
       for (let x = 6; x < width; x += 17) {
-        const gy = 221 + Math.round(seeded(x + 7) * 2);
+        const gy = 215 + Math.round(seeded(x + 7) * 3);
         rect(x, gy, 1, 4, C.grassDark); rect(x + 2, gy - 1, 1, 5, C.grassDark); rect(x + 4, gy + 1, 1, 3, C.grassDark);
         if (seeded(x + 11) > 0.86) { rect(x + 1, gy - 3, 3, 3, seeded(x + 13) > 0.5 ? "#f3e27a" : "#f2a0b8"); rect(x + 2, gy - 2, 1, 1, "#fff6d0"); }
       }
+      // 树 / 路灯站在中走道（画在街道带之后）
       [16, 72, 214, 236, 452, 472, 632, 648, 690, 768, 968, 1466].forEach((x, i) => paintTree(x, TOWN_GROUND, i % 2));
       [1078, 1172, 1268, 1362, 3290].forEach((x, i) => paintTree(x, TOWN_GROUND, i % 2, true));
       paintLamp(150, TOWN_GROUND); paintLamp(468, TOWN_GROUND); paintLamp(640, TOWN_GROUND); paintLamp(780, TOWN_GROUND);
       paintLamp(982, TOWN_GROUND); paintLamp(1458, TOWN_GROUND);
       paintLamp(1970, TOWN_GROUND); paintLamp(2160, TOWN_GROUND); paintLamp(2540, TOWN_GROUND); paintLamp(2920, TOWN_GROUND);
       paintLamp(3110, TOWN_GROUND); paintLamp(3478, TOWN_GROUND);
-      paintInn(); paintShop(); paintForge(); paintGate();
     });
   }
 
   // ---------- 城镇：动态 ----------
-  function drawCloud(x, y, scale) {
-    const u = Math.round(scale * 8);
-    rect(x, y, u * 4, u, C.cloud);
-    rect(x + u, y - u, u * 2, u, C.cloud);
-    rect(x - u / 2, y + u, u * 5, u / 2, C.cloudShade);
-    rect(x + u * 3, y + u / 2, u, u / 2, C.cloud);
+  // 柔边像素云：多瓣 blob + 顶部高光 + 底部阴影，按白昼/黄昏/夜晚预染色
+  const CLOUD_TONES = {
+    day:   { main: "#e8e8dc", shade: "#b7bfba", hi: "#fbfbf0" },
+    dusk:  { main: "#e9b58c", shade: "#b07a66", hi: "#ffd9b0" },
+    night: { main: "#5c698b", shade: "#3f4b6a", hi: "#8794b4" }
+  };
+  function cloudSprite(tone, variant) {
+    return cached(`cloud-${tone}-${variant}`, 64, 22, () => {
+      const th = CLOUD_TONES[tone];
+      const lobes = [
+        [[8, 14, 10, 6], [21, 12, 13, 7], [35, 13, 11, 6]],
+        [[6, 15, 12, 5], [22, 11, 15, 8], [40, 14, 10, 5], [50, 15, 8, 4]],
+        [[11, 13, 9, 6], [27, 15, 14, 6], [45, 12, 10, 7]]
+      ][variant % 3];
+      for (const [x, y, rx, ry] of lobes) blob(x, y + 2, rx, ry, th.shade);
+      for (const [x, y, rx, ry] of lobes) blob(x, y, rx - 1, ry - 1, th.main);
+      for (const [x, y, rx, ry] of lobes) ctx.fillRect(x - Math.round(rx * 0.35), y - Math.round(ry * 0.55), Math.round(rx * 0.8), 1, th.hi);
+    });
+  }
+  function cloudTone(phase) {
+    if (phase >= 0.58 && phase < 0.8) return "dusk";
+    if (phase >= 0.8 || phase < 0.06) return "night";
+    return "day";
+  }
+  function drawCloudBands(cam, phase) {
+    const tone = cloudTone(phase);
+    const drift = game.time;
+    const layers = [
+      { sp: 0.03, y: 30, sc: 0.8, a: 0.5, xs: [40, 340, 700, 980] },
+      { sp: 0.055, y: 52, sc: 1.05, a: 0.68, xs: [140, 500, 840] },
+      { sp: 0.09, y: 78, sc: 1.45, a: 0.82, xs: [250, 680, 1040] }
+    ];
+    for (let li = 0; li < layers.length; li++) {
+      const L = layers[li];
+      for (let i = 0; i < L.xs.length; i++) {
+        const span = 1140;
+        const x = ((L.xs[i] - cam * L.sp - drift * (7 + li * 5)) % span + span) % span - 100;
+        ctx.save();
+        ctx.globalAlpha = L.a;
+        ctx.drawImage(cloudSprite(tone, i + li), Math.round(x), L.y, Math.round(64 * L.sc), Math.round(22 * L.sc));
+        ctx.restore();
+      }
+    }
   }
   function drawSmoke(x, y, rate) {
     for (let i = 0; i < 4; i++) {
@@ -8397,10 +9719,10 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
   // ---------- 城镇建设：设施绘制（缓冲像素坐标，地面 y = TOWN_GROUND） ----------
   function paintPotionShop(x, g) {
-    for (let yy = g - 52; yy < g; yy += 6) rect(x + 6, yy, 68, 6, ((g - yy) / 6) % 2 ? "#e8dcf0" : "#d9cbe6");
+    for (let yy = g - 52; yy < g; yy += 6) rect(x + 6, yy, 68, 6, ((g - yy) / 6) % 2 ? "#4c463a" : "#3e3a32");
     rect(x + 6, g - 52, 4, 52, C.wood2); rect(x + 70, g - 52, 4, 52, C.wood2); rect(x + 37, g - 52, 3, 52, C.wood2);
-    for (let i = 0; i < 6; i++) rect(x + 2 + i * 5, g - 80 + i * 5, 76 - i * 10, 5, i % 2 ? "#8a63b8" : "#74519f");
-    rect(x + 2, g - 56, 76, 4, "#5a3f7a");
+    for (let i = 0; i < 6; i++) rect(x + 2 + i * 5, g - 80 + i * 5, 76 - i * 10, 5, i % 2 ? "#46524e" : "#39453f");
+    rect(x + 2, g - 56, 76, 4, "#2e3734");
     rect(x + 30, g - 30, 16, 30, C.woodDark); rect(x + 32, g - 28, 12, 28, C.wood1); rect(x + 41, g - 16, 2, 2, C.brass0);
     for (const wx of [12, 54]) {
       rect(x + wx, g - 44, 14, 14, C.woodDark); rect(x + wx + 1, g - 43, 12, 12, C.glass);
@@ -8414,16 +9736,16 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     paintCrate(x + 2, g, 8);
   }
   function paintBakery(x, g) {
-    for (let yy = g - 56; yy < g; yy += 6) rect(x + 6, yy, 68, 6, ((g - yy) / 6) % 2 ? "#f0d9a8" : "#e4c891");
+    for (let yy = g - 56; yy < g; yy += 6) rect(x + 6, yy, 68, 6, ((g - yy) / 6) % 2 ? "#6a523a" : "#584432");
     rect(x + 6, g - 56, 4, 56, C.wood2); rect(x + 70, g - 56, 4, 56, C.wood2);
-    for (let i = 0; i < 6; i++) rect(x + 2 + i * 5, g - 84 + i * 5, 76 - i * 10, 5, i % 2 ? "#c9654f" : "#a8523f");
+    for (let i = 0; i < 6; i++) rect(x + 2 + i * 5, g - 84 + i * 5, 76 - i * 10, 5, i % 2 ? "#77352c" : "#5f2a24");
     rect(x + 2, g - 60, 76, 4, C.redDark);
-    rect(x + 58, g - 96, 10, 22, C.stone1); rect(x + 56, g - 98, 14, 3, C.stoneDark);
+    rect(x + 58, g - 88, 10, 14, C.stone1); rect(x + 56, g - 90, 14, 3, C.stoneDark);
     for (let i = 0; i < 3; i++) {
       const t = (game.time * 0.4 + i / 3) % 1;
       const s = 2 + Math.round(t * 5);
       ctx.fillStyle = `rgba(230,230,220,${Math.round((1 - t) * 90) / 255})`;
-      ctx.fillRect(x + 61 + Math.round(Math.sin(t * 6 + i) * 3 - s / 2), g - 100 - Math.round(t * 28), s, s);
+      ctx.fillRect(x + 61 + Math.round(Math.sin(t * 6 + i) * 3 - s / 2), g - 92 - Math.round(t * 28), s, s);
     }
     rect(x + 32, g - 30, 16, 30, C.woodDark); rect(x + 34, g - 28, 12, 28, C.wood1); rect(x + 43, g - 16, 2, 2, C.brass0);
     for (let i = 0; i < 8; i++) rect(x + 8 + i * 8, g - 50, 8, 7, i % 2 ? C.cloth : C.red);
@@ -8454,7 +9776,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   function paintGarden(x, g) {
     rect(x + 2, g - 4, 76, 4, C.grass1);
     for (let i = 0; i < 5; i++) blob(x + 10 + i * 15, g - 6 - (i % 2) * 2, 7, 5, i % 2 ? C.grass2 : C.forestFar);
-    const colors = ["#f3e27a", "#f2a0b8", "#c8a2ff", "#fff3c4", "#ff9f6b"];
+    const colors = ["#b5a55e", "#a56a72", "#7a6f9e", "#c9bd92", "#b56a4e"];
     for (let i = 0; i < 9; i++) {
       const fx = x + 8 + i * 8;
       const fy = g - 12 - (i % 3) * 2;
@@ -8487,13 +9809,13 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
   function paintFountain(x, g) {
     rect(x + 10, g - 18, 60, 18, C.stone1); rect(x + 8, g - 20, 64, 3, C.stone0); rect(x + 10, g - 18, 60, 1, C.stoneDark);
-    rect(x + 14, g - 17, 52, 5, C.glass); rect(x + 16, g - 16, 48, 2, "#c8f0f5");
+    rect(x + 14, g - 17, 52, 5, C.glass); rect(x + 16, g - 16, 48, 2, "#7f9aa4");
     for (let i = 0; i < 6; i++) rect(x + 18 + i * 8, g - 16 + (Math.sin(game.time * 3 + i) > 0 ? 0 : 1), 4, 1, "#ffffffaa");
     rect(x + 37, g - 42, 6, 24, C.stone1); rect(x + 34, g - 44, 12, 3, C.stone0);
     const jet = (game.time * 2) % 1;
-    rect(x + 39, g - 50 + Math.round(jet * 4), 2, 6 - Math.round(jet * 3), "#c8f0f5");
-    rect(x + 34 - Math.round(jet * 4), g - 40 + Math.round(jet * 12), 1, 2, "#c8f0f5");
-    rect(x + 46 + Math.round(jet * 4), g - 40 + Math.round(jet * 12), 1, 2, "#c8f0f5");
+    rect(x + 39, g - 50 + Math.round(jet * 4), 2, 6 - Math.round(jet * 3), "#8fa9b2");
+    rect(x + 34 - Math.round(jet * 4), g - 40 + Math.round(jet * 12), 1, 2, "#8fa9b2");
+    rect(x + 46 + Math.round(jet * 4), g - 40 + Math.round(jet * 12), 1, 2, "#8fa9b2");
     rect(x + 2, g - 4, 76, 4, C.grass1);
     for (let i = 0; i < 5; i++) { rect(x + 8 + i * 16, g - 7, 2, 3, C.grassDark); rect(x + 7 + i * 16, g - 9, 4, 3, i % 2 ? "#f2a0b8" : C.brass0); }
   }
@@ -8517,9 +9839,9 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     for (let i = 0; i < 3; i++) rect(x + 70, g - 27 + i * 3, 14, 1, C.parchmentDark);
   }
   function paintLibrary(x, g) {
-    rect(x + 8, g - 76, 64, 76, "#8fa0c2"); rect(x + 8, g - 76, 64, 2, "#a9b7d3");
-    rect(x + 8, g - 76, 3, 76, "#6f7fa3"); rect(x + 69, g - 76, 3, 76, "#6f7fa3");
-    rect(x + 4, g - 80, 72, 5, "#4b5570"); rect(x + 12, g - 86, 56, 6, "#3a4359");
+    rect(x + 8, g - 76, 64, 76, "#454f66"); rect(x + 8, g - 76, 64, 2, "#4e586e");
+    rect(x + 8, g - 76, 3, 76, "#333c50"); rect(x + 69, g - 76, 3, 76, "#333c50");
+    rect(x + 4, g - 80, 72, 5, "#31394a"); rect(x + 12, g - 86, 56, 6, "#252c3a");
     for (const wx of [14, 52]) {
       rect(x + wx, g - 66, 14, 20, "#3a4359"); blob(x + wx + 7, g - 66, 7, 4, "#3a4359");
       rect(x + wx + 2, g - 64, 10, 16, C.glassLit);
@@ -8547,7 +9869,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   function paintSpring(x, g) {
     rect(x + 4, g - 14, 72, 14, C.rock1);
     for (let i = 0; i < 8; i++) rect(x + 5 + i * 9, g - 18 + (i % 2) * 2, 9, 6, i % 2 ? C.rock0 : C.rock2);
-    rect(x + 12, g - 12, 56, 7, C.glass); rect(x + 14, g - 11, 52, 3, "#8fdfe8");
+    rect(x + 12, g - 12, 56, 7, C.glass); rect(x + 14, g - 11, 52, 3, "#5f8a94");
     for (let i = 0; i < 6; i++) rect(x + 16 + i * 9, g - 10 + (Math.sin(game.time * 2.5 + i) > 0 ? 0 : 1), 4, 1, "#e0fbff");
     for (let i = 0; i < 4; i++) {
       const t = (game.time * 0.35 + i * 0.25) % 1;
@@ -8623,13 +9945,13 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
   function paintStudio(x, g) {
     const w = 72;
-    rect(x + 4, g - 52, w, 52, C.parchment);
-    rect(x + 4, g - 52, w, 2, "#f2e6c8");
+    rect(x + 4, g - 52, w, 52, "#4a463c");
+    rect(x + 4, g - 52, w, 2, "#5a564a");
     rect(x + 4, g - 3, w, 3, C.woodDark);
     rect(x + 4, g - 52, 2, 52, C.wood2); rect(x + w + 2, g - 52, 2, 52, C.wood2);
     for (let yy = g - 62; yy < g - 52; yy += 5) {
-      rect(x + 2, yy, w + 4, 5, (Math.round(yy / 5) % 2) ? "#7a55a0" : "#64439c");
-      rect(x + 2, yy + 4, w + 4, 1, "#4e3280");
+      rect(x + 2, yy, w + 4, 5, (Math.round(yy / 5) % 2) ? "#33303e" : "#2a2735");
+      rect(x + 2, yy + 4, w + 4, 1, "#1f1d28");
     }
     rect(x + 30, g - 22, 14, 22, C.wood1);
     rect(x + 31, g - 21, 12, 20, C.plank);
@@ -8670,40 +9992,108 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   function paintFacility(site, type) {
     (FACILITY_PAINTERS[type] || paintGarden)(snap(site.x), TOWN_GROUND);
   }
+  // ---------- 建筑外观收尾层：立体感 / 台阶 / 夜间门灯（对所有建成设施生效） ----------
+  const BUILDING_BODY_H = { potion: 52, bakery: 56, stall: 40, warehouse: 48, guild: 64, library: 76, studio: 52, goldenHall: 60, starTower: 84 };
+  function drawSiteFinish(site, type) {
+    const x = snap(site.x), g = TOWN_GROUND, w = snap(site.w);
+    const h = BUILDING_BODY_H[type] || 0;
+    if (h > 0) {
+      const top = g - h;
+      rect(x + w - 9, top, 6, h, "rgba(30,20,12,0.16)");       // 右缘立体阴影
+      rect(x + w - 10, top, 1, h, "rgba(255,244,214,0.10)");   // 明暗交界
+      rect(x + 3, top, w - 10, 2, "rgba(255,244,214,0.14)");   // 檐口高光
+      rect(x + 3, top + 2, w - 10, 3, "rgba(30,20,12,0.13)");  // 檐下投影
+      // 夜间门灯（白天不点亮）
+      if (isNight()) {
+        const lx = x + w / 2 + 16;
+        rect(lx, g - 24, 1, 6, C.woodDark);
+        rect(lx - 3, g - 18, 7, 8, "#40291a");
+        rect(lx - 2, g - 17, 5, 6, C.glassLit);
+        lightPool(lx, g - 13, 42, "#ffd98a", 0.12);
+      }
+    }
+    // 门口台阶
+    rect(x + w / 2 - 17, g, 34, 2, C.stone0);
+    rect(x + w / 2 - 13, g + 2, 26, 1, "rgba(30,20,12,0.30)");
+    // 接地阴影
+    rect(x + 2, g - 1, w - 6, 1, "rgba(20,14,10,0.18)");
+  }
   // ---------- 楼层剖面（开罗式透明楼层）：上层墙体半透明，天空透过来，能直接看到楼里的小人 ----------
   function drawUpperFloors(site, state) {
     const def = floorDef(state.type);
     if (!def) return;
     if (state.floorState === "building") drawFloorConstruction(site, state, def);
     const floors = state.floors || 1;
-    const x = snap(site.x), w = snap(site.w);
+    // 加盖层严格对齐首层建筑的正立面（bodyX / bodyW），不再用整块地基宽度
+    const x = snap(site.x) + (def.bodyX || 3);
+    const w = def.bodyW || (snap(site.w) - 6);
     for (let i = 1; i < floors; i++) {
-      drawFloorRoom(x, w, TOWN_GROUND - def.top - (i - 1) * FLOOR_HEIGHT, i + 1, site, state, def);
+      drawFloorRoom(x, w, TOWN_GROUND - def.top - (i - 1) * FLOOR_HEIGHT, i + 1, site, state, def, i === floors - 1);
     }
   }
-  function drawFloorRoom(x, w, bottom, floorNo, site, state, def) {
-    const rx = x + 3, rw = w - 6, top = bottom - FLOOR_HEIGHT;
-    // 半透明墙体：天空透过墙面隐约可见，一眼看到室内
-    ctx.fillStyle = hexToRgba(def.tint, 0.42);
+  function drawFloorRoom(rx, rw, bottom, floorNo, site, state, def, isTop = false) {
+    const top = bottom - FLOOR_HEIGHT;
+    const style = def.style || "plank";
+    const wall = def.wall || def.tint;
+    const trim = def.trim || shade(def.tint, 0.6);
+    // 剖面背墙：半透明，天空透进来，能直接看到楼里的小人
+    ctx.fillStyle = hexToRgba(wall, 0.62);
     ctx.fillRect(rx, top, rw, FLOOR_HEIGHT);
-    ctx.fillStyle = hexToRgba(def.tint, 0.12);
-    ctx.fillRect(rx, top, rw, 8);
-    rect(rx, bottom - 6, rw, 6, C.plank);
-    rect(rx, bottom - 6, rw, 1, "#f2e6c8");
-    box(rx, top, rw, FLOOR_HEIGHT, shade(def.tint, 0.6));
-    rect(rx, top, 3, FLOOR_HEIGHT, C.wood2);
-    rect(rx + rw - 3, top, 3, FLOOR_HEIGHT, C.wood2);
-    drawFloorProps(state.type, rx, top, rw, bottom);
-    // 窗户：夜里亮灯
-    const night = isNight();
-    for (const wx of [rx + Math.round(rw * 0.2), rx + Math.round(rw * 0.62)]) {
-      rect(wx, top + 8, 13, 11, C.woodDark);
-      rect(wx + 1, top + 9, 11, 9, night ? C.glassLit : C.glass);
-      rect(wx + 6, top + 9, 1, 9, shade(def.tint, 0.55));
+    // 墙体材质沿用首层的做法：木墙压纹 / 石墙错缝 / 板墙横缝
+    if (style === "stone") {
+      for (let row = 0, y = top + 8; y < bottom - 8; y += 9, row++) {
+        const off = row % 2 ? 7 : 0;
+        for (let x = rx - off; x < rx + rw; x += 15) {
+          rect(x + 1, y, 13, 7, hexToRgba(shade(wall, 1.14), 0.55));
+          rect(x + 1, y + 7, 14, 1, "rgba(24,20,16,0.24)");
+        }
+      }
+    } else if (style === "panel") {
+      for (let y = top + 9; y < bottom - 8; y += 11) {
+        rect(rx + 1, y, rw - 2, 1, "rgba(18,16,24,0.28)");
+        rect(rx + 1, y + 1, rw - 2, 1, "rgba(255,255,255,0.05)");
+      }
+      for (let x = rx + 12; x < rx + rw - 6; x += 24) rect(x, top + 9, 1, bottom - top - 17, "rgba(10,10,16,0.16)");
+    } else {
+      for (let x = rx + 4; x < rx + rw - 2; x += 8) rect(x, top + 10, 1, bottom - top - 18, "rgba(24,16,10,0.16)");
+      for (let y = top + 16; y < bottom - 8; y += 13) rect(rx + 1, y, rw - 2, 1, "rgba(255,244,214,0.05)");
     }
-    // 楼层牌
-    rect(rx + 6, top + 3, 14, 9, "rgba(30,22,14,0.66)");
-    text(`${floorNo}F`, rx + 13, top + 10, "#ffe9b8", 10, "center");
+    // 室内纵深：顶部压暗、地面反暖，让透明剖面也有空间感
+    const depth = ctx.createLinearGradient(0, top, 0, bottom);
+    depth.addColorStop(0, "rgba(8,12,18,0.34)");
+    depth.addColorStop(0.5, "rgba(8,12,18,0.05)");
+    depth.addColorStop(1, "rgba(255,236,200,0.08)");
+    ctx.fillStyle = depth; ctx.fillRect(rx, top, rw, FLOOR_HEIGHT);
+    // 侧面明暗：右缘略暗、左缘提亮，剖面盒才有厚度
+    rect(rx + rw - 8, top + 3, 8, FLOOR_HEIGHT - 9, "rgba(0,0,0,0.10)");
+    rect(rx + 3, top + 3, 1, FLOOR_HEIGHT - 9, "rgba(255,244,214,0.05)");
+    // 楼层顶板 + 本层地面（和首层同材质）
+    rect(rx, top, rw, 3, shade(trim, 1.12));
+    rect(rx, top + 3, rw, 1, "rgba(24,16,10,0.30)");
+    rect(rx, bottom - 6, rw, 6, style === "stone" ? C.stone1 : C.plank);
+    rect(rx, bottom - 6, rw, 1, style === "stone" ? C.stone0 : "#f2e6c8");
+    rect(rx, bottom - 1, rw, 1, "rgba(22,16,10,0.35)");
+    rect(rx, bottom - 8, rw, 2, "rgba(20,14,10,0.16)");
+    // 两侧立柱
+    rect(rx, top, 3, FLOOR_HEIGHT, style === "stone" ? C.stone2 : C.wood2);
+    rect(rx + rw - 3, top, 3, FLOOR_HEIGHT, style === "stone" ? C.stone2 : C.wood2);
+    rect(rx, top, 1, FLOOR_HEIGHT, "rgba(255,244,214,0.16)");
+    rect(rx + rw - 3, top, 1, FLOOR_HEIGHT, "rgba(0,0,0,0.20)");
+    // 最低一层向下压一条挑檐，与首层屋顶搭接，消除悬空缝隙
+    if (floorNo === 2) {
+      rect(rx - 2, bottom, rw + 4, 4, trim);
+      rect(rx - 2, bottom, rw + 4, 1, shade(trim, 1.35));
+      rect(rx - 2, bottom + 3, rw + 4, 1, "rgba(18,12,8,0.30)");
+    }
+    // 楼层接缝投影，让叠层有厚度
+    rect(rx, bottom, rw, 2, "rgba(10,7,4,0.13)");
+    // 窗户先画在墙上，家具随后压在前景
+    drawFloorWindow(def, rx, rw, top, bottom);
+    drawFloorProps(state.type, rx, top, rw, bottom, floorNo);
+    // 楼层牌：和外观门牌同一套木框 + 黄铜描边
+    rect(rx + 5, top + 4, 16, 11, "rgba(30,22,14,0.78)");
+    box(rx + 5, top + 4, 16, 11, trim);
+    text(`${floorNo}F`, rx + 13, top + 5, "#ffe9b8", 10, "center");
     // 楼上的居民小人（开罗式）：在屋里走来走去
     const residents = game.town.residents;
     if (residents.length) {
@@ -8719,54 +10109,259 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       rect(mx + (step ? 0 : 1), top + 34, 2, 4, C.woodDark);
       rect(mx + 3 + (step ? 1 : 0), top + 34, 2, 4, C.woodDark);
     }
+    if (isTop) {
+      // 顶层檐口 + 主题屋顶细节：和首层屋顶用同一套压边
+      const roof = def.roof || shade(trim, 0.9);
+      rect(rx - 3, top - 4, rw + 6, 4, roof);
+      rect(rx - 3, top - 4, rw + 6, 1, shade(roof, 1.3));
+      rect(rx - 2, top - 1, rw + 4, 1, "rgba(0,0,0,0.20)");
+      rect(rx + 4, top - 6, rw - 8, 2, shade(roof, 1.15));
+      drawFloorRoofDetail(state.type, rx, rw, top, roof, trim, site);
+    }
   }
-  function drawFloorProps(type, rx, top, rw, bottom) {
+  // 加盖层窗户：按建筑类型悬挂百叶 / 雨棚 / 花箱 / 霓虹条，夜里透出灯光
+  function drawFloorWindow(def, rx, rw, top, bottom) {
+    const night = isNight();
+    const trim = def.trim || shade(def.tint, 0.6);
+    const deco = def.winDeco;
+    for (const wx of [rx + Math.round(rw * 0.32), rx + Math.round(rw * 0.64)]) {
+      if (deco === "arch") {
+        rect(wx - 2, top + 6, 17, 1, trim);
+        rect(wx - 1, top + 7, 15, 1, trim);
+      }
+      if (deco === "shutter") {
+        rect(wx - 6, top + 9, 4, 13, shade(trim, 0.8));
+        rect(wx + 15, top + 9, 4, 13, shade(trim, 0.8));
+        for (let sy = top + 11; sy < top + 21; sy += 3) {
+          rect(wx - 6, sy, 4, 1, "rgba(0,0,0,0.22)");
+          rect(wx + 15, sy, 4, 1, "rgba(0,0,0,0.22)");
+        }
+      }
+      if (deco === "awning") {
+        for (let i = 0; i < 6; i++) rect(wx - 4 + i * 4, top + 4, 4, 4, i % 2 ? "#f0e0c0" : "#a83a32");
+        for (let i = 0; i < 6; i++) rect(wx - 4 + i * 4, top + 8, 3, 2, i % 2 ? "#f0e0c0" : "#a83a32");
+        rect(wx - 4, top + 4, 24, 1, "rgba(255,255,255,0.12)");
+      }
+      // 窗框 + 玻璃
+      rect(wx - 2, top + 8, 17, 15, trim);
+      rect(wx, top + 10, 13, 11, night ? C.glassLit : C.glass);
+      rect(wx + 6, top + 10, 1, 11, shade(trim, 1.12));
+      rect(wx, top + 15, 13, 1, shade(trim, 1.12));
+      if (!night) rect(wx + 1, top + 11, 4, 4, "rgba(255,255,255,0.30)");
+      else lightPool(wx + 6, top + 16, 22, "#ffd98a", 0.06);
+      if (deco === "planter") {
+        rect(wx - 3, top + 23, 19, 4, "#5e3c22");
+        rect(wx - 2, top + 24, 17, 1, "#7a4e2c");
+        const sway = Math.round(Math.sin(game.time * 1.5 + wx) * 1);
+        blob(wx, top + 21 + sway, 3, 3, "#6f9a4a");
+        blob(wx + 5, top + 20 - sway, 3, 3, "#8fb45a");
+        blob(wx + 10, top + 21 + sway, 3, 3, "#557a3c");
+        rect(wx + 2, top + 18, 2, 2, "#e86a8a");
+        rect(wx + 9, top + 18, 2, 2, "#f0c75a");
+      }
+      if (deco === "neon") {
+        const blink = 0.5 + Math.abs(Math.sin(game.time * 2.6 + wx)) * 0.5;
+        ctx.globalAlpha = blink;
+        rect(wx - 1, top + 24, 15, 2, "#6fd0ff");
+        ctx.globalAlpha = 1;
+        if (night) lightPool(wx + 6, top + 25, 18, "#6fd0ff", 0.14);
+      }
+    }
+  }
+  // 顶层屋顶的主题签名：一眼能认出是谁家加盖的
+  function drawFloorRoofDetail(type, rx, rw, top, roof, trim, site) {
+    const t = game.time;
+    if (type === "potion") {
+      // 天台花架，藤蔓垂下来
+      rect(rx + 3, top - 13, rw - 6, 2, C.wood1);
+      for (let i = 0; i < 4; i++) rect(rx + 7 + i * 17, top - 12, 2, 9, C.wood2);
+      for (let i = 0; i < 6; i++) {
+        const vx = rx + 8 + i * 11 + Math.round(Math.sin(t * 1.2 + i));
+        rect(vx, top - 11, 1, 7, "#4d6b3a");
+        blob(vx, top - 5, 4, 3, i % 2 ? "#6f9a4a" : "#4d6b3a");
+      }
+      rect(rx + 6, top - 5, 8, 5, "#8f5a3a"); blob(rx + 10, top - 8, 4, 3, "#8fb45a");
+      rect(rx + rw - 14, top - 5, 8, 5, "#8f5a3a"); blob(rx + rw - 10, top - 8, 4, 3, "#6f9a4a");
+    } else if (type === "bakery") {
+      // 面包房：烟囱 + 挂面包牌
+      rect(rx + rw - 26, top - 16, 10, 13, C.stone1);
+      rect(rx + rw - 28, top - 18, 14, 3, C.stoneDark);
+      for (let i = 0; i < 3; i++) {
+        const p = (t * 0.35 + i / 3) % 1;
+        ctx.globalAlpha = (1 - p) * 0.4;
+        ctx.fillStyle = "#e6e6dc";
+        ctx.beginPath(); ctx.arc(rx + rw - 21 + Math.sin(p * 6 + i) * 4, top - 20 - p * 22, 3 + p * 4, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      rect(rx + 10, top - 15, 1, 8, C.woodDark);
+      rect(rx + 5, top - 8, 14, 6, "#c98f33");
+      rect(rx + 7, top - 7, 10, 2, "#f4e0a0");
+      rect(rx + 5, top - 8, 14, 1, "#e6c27a");
+    } else if (type === "warehouse") {
+      // 仓库：吊臂 + 滑轮 + 轻微摆动的货箱
+      rect(rx + rw - 36, top - 12, 38, 3, C.wood2);
+      rect(rx + rw - 36, top - 15, 3, 6, C.wood1);
+      rect(rx + rw - 8, top - 9, 1, 11, "#40291a");
+      ctx.save(); ctx.strokeStyle = "#727c87"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(rx + rw - 7, top - 8, 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      const sway = Math.round(Math.sin(t * 1.4 + rx) * 2);
+      rect(rx + rw - 13 + sway, top + 2, 10, 9, C.plank);
+      box(rx + rw - 13 + sway, top + 2, 10, 9, C.wood2);
+      rect(rx + rw - 11 + sway, top + 4, 6, 1, "rgba(255,244,214,0.25)");
+    } else if (type === "guild") {
+      // 公会：城垛 + 中央战旗
+      for (let i = 0; i < 5; i++) {
+        rect(rx + 4 + i * 15, top - 8, 8, 4, roof);
+        rect(rx + 4 + i * 15, top - 8, 8, 1, shade(roof, 1.3));
+      }
+      const cx = rx + Math.round(rw / 2);
+      rect(cx, top - 26, 1, 18, C.woodDark);
+      const wave = Math.round(Math.sin(t * 3 + site.x * 0.1) * 2);
+      rect(cx + 1, top - 25, 13 + wave, 8, C.red);
+      rect(cx + 1, top - 25, 13 + wave, 1, "#d9534f");
+      rect(cx + 5, top - 22, 5, 2, "#f0c75a");
+    } else if (type === "library") {
+      // 图书馆：观星小圆顶 + 望远镜
+      rect(rx + 14, top - 8, 34, 4, shade(roof, 1.08));
+      rect(rx + 19, top - 11, 24, 3, shade(roof, 1.16));
+      rect(rx + 25, top - 13, 12, 2, shade(roof, 1.24));
+      rect(rx + 29, top - 16, 4, 3, C.brass1);
+      rect(rx + 31, top - 17, 2, 2, "#fff6d6");
+      ctx.save(); ctx.translate(rx + 40, top - 10); ctx.rotate(-0.45);
+      rect(0, -2, 16, 4, "#5a5468"); rect(15, -3, 4, 6, "#9a9ac0");
+      ctx.restore();
+    } else if (type === "studio") {
+      // 游戏公司：天线 + 闪烁信号灯 + 霓虹招牌
+      rect(rx + 13, top - 22, 1, 18, C.iron1);
+      rect(rx + 9, top - 26, 10, 1, C.iron1);
+      rect(rx + 12, top - 29, 3, 2, "#3a3a48");
+      const blink = Math.sin(t * 4.2) > 0;
+      rect(rx + 12, top - 31, 3, 2, blink ? "#ff5a5a" : "#5a2a2a");
+      if (blink) lightPool(rx + 13, top - 30, 22, "#ff5a5a", 0.14);
+      const neon = 0.55 + Math.abs(Math.sin(t * 2.2)) * 0.45;
+      rect(rx + rw - 28, top - 13, 22, 9, "#26222e");
+      ctx.globalAlpha = neon;
+      rect(rx + rw - 26, top - 11, 18, 5, "#6fd0ff");
+      rect(rx + rw - 24, top - 9, 3, 1, "#fff6d6");
+      ctx.globalAlpha = 1;
+      if (blink) lightPool(rx + rw - 17, top - 10, 26, "#6fd0ff", 0.12);
+    }
+  }
+  function drawFloorProps(type, rx, top, rw, bottom, floorNo = 2) {
     const mid = rx + Math.round(rw / 2);
+    const night = isNight();
+    // 每层中央吊灯：随时间轻晃，夜里亮
+    const lampX = mid + Math.round(Math.sin(game.time * 0.9 + rx * 0.1) * 3);
+    rect(lampX, top + 1, 1, 7, C.woodDark);
+    rect(lampX - 4, top + 8, 9, 6, "#40291a");
+    rect(lampX - 3, top + 9, 7, 4, night ? "#ffe9a8" : "#e8c775");
+    if (night) lightPool(lampX, top + 12, 30, "#ffd98a", 0.10);
+    // 底部墙裙线
+    rect(rx, bottom - 8, rw, 1, shade("#8a5a36", 0.7));
     switch (type) {
       case "potion":
-        rect(rx + 10, bottom - 22, 8, 16, C.wood2); rect(rx + 11, bottom - 26, 6, 5, C.glass);
-        rect(mid - 4, bottom - 18, 10, 12, "#5f7a6a"); rect(mid - 2, bottom - 21, 6, 3, "#9fe8c8");
+        if (floorNo === 2) {
+          // 草药实验室：实验台 + 药瓶架 + 晾草杆
+          rect(rx + 6, bottom - 18, 26, 12, C.wood1); rect(rx + 6, bottom - 18, 26, 2, "#f2e6c8");
+          rect(rx + 7, bottom - 24, 7, 6, "#79c66b"); rect(rx + 15, bottom - 26, 7, 8, "#8fd0ec"); rect(rx + 23, bottom - 23, 6, 6, "#d69aff");
+          rect(mid + 2, top + 10, 2, 12, C.wood2); rect(mid - 4, top + 10, 13, 2, C.wood2);
+          const bub = (game.time * 2) % 1;
+          rect(rx + 9, bottom - 28 - Math.round(bub * 6), 2, 2, "rgba(159,216,160,0.8)");
+        } else {
+          // 炼金天台：坩埚阵 + 星图台
+          for (let i = 0; i < 3; i++) rect(rx + 8 + i * 10, bottom - 14, 8, 8, ["#79c66b", "#d69aff", "#8fd0ec"][i]);
+          rect(mid + 4, bottom - 16, 12, 10, "#5c656e"); rect(mid + 6, bottom - 20, 8, 4, "#9fe8c8");
+          rect(rx + rw - 16, top + 10, 12, 9, "#2e3450"); rect(rx + rw - 14, top + 12, 3, 2, "#ffe9a8"); rect(rx + rw - 10, top + 14, 2, 2, "#dfe8ff");
+        }
         break;
       case "bakery":
-        rect(rx + 10, bottom - 24, 12, 18, C.stone1); rect(rx + 11, bottom - 27, 10, 4, C.stone0);
-        rect(rx + 13, bottom - 20, 6, 6, "#e8934f");
-        rect(mid + 4, bottom - 12, 16, 6, C.wood1);
+        // 烘焙工坊：揉面台 + 磨粉袋 + 吊篮
+        rect(rx + 6, bottom - 16, 28, 10, C.wood1); rect(rx + 7, bottom - 20, 12, 4, "#f0e0c0");
+        rect(rx + 36, bottom - 18, 12, 12, "#e0d6b8"); rect(rx + 36, bottom - 18, 12, 2, "#f4ecd7");
+        rect(mid + 6, top + 10, 1, 7, "#3a2a1e"); rect(mid + 2, top + 17, 9, 5, "#c9a36e");
+        rect(rx + rw - 14, bottom - 12, 10, 6, "#d9a441");
         break;
       case "warehouse":
-        for (let i = 0; i < 3; i++) rect(rx + 10 + i * 9, bottom - 10 - i * 7, 8, 7, i % 2 ? C.plank : C.plankShade);
-        rect(mid + 6, bottom - 16, 10, 10, C.wood1);
+        if (floorNo === 2) {
+          // 阁楼货区：木箱金字塔 + 滑轮吊钩
+          for (let i = 0; i < 3; i++) rect(rx + 8 + i * 9, bottom - 10 - i * 7, 8, 7, i % 2 ? C.plank : C.plankShade);
+          const hook = Math.round(Math.sin(game.time * 1.2 + rx) * 3);
+          rect(mid + 6, top + 2, 1, 12, "#40291a");
+          rect(mid + 3, top + 14, 7, 6, "#8f6424");
+          rect(mid + 6 + hook, top + 20, 1, 10, "#727c87");
+          rect(mid + 3 + hook, top + 30, 7, 8, "#727c87");
+        } else {
+          // 掌柜账房：算桌 + 账本 + 钱箱
+          rect(rx + 6, bottom - 16, 24, 10, C.wood1); rect(rx + 6, bottom - 16, 24, 2, "#f2e6c8");
+          rect(rx + 8, bottom - 22, 9, 6, "#c8453a"); rect(rx + 18, bottom - 21, 9, 5, "#6fa8dc");
+          rect(mid + 8, bottom - 14, 12, 8, "#8f6424"); rect(mid + 8, bottom - 14, 12, 2, "#f0c75a");
+        }
         break;
       case "guild":
-        rect(mid - 6, bottom - 14, 14, 5, C.wood1); rect(mid - 4, bottom - 9, 2, 9, C.wood2); rect(mid + 4, bottom - 9, 2, 9, C.wood2);
-        rect(rx + 10, top + 8, 2, 14, C.woodDark); rect(rx + 12, top + 8, 7, 5, C.red);
+        if (floorNo === 2) {
+          // 作战会议室：大桌 + 地图 + 双旗
+          rect(mid - 10, bottom - 16, 22, 8, C.wood1); rect(mid - 8, bottom - 20, 18, 4, "#d9cfae");
+          rect(mid - 6, bottom - 19, 3, 2, "#4f7ac8"); rect(mid - 1, bottom - 19, 4, 2, "#79c66b");
+          rect(rx + 8, top + 8, 2, 14, C.woodDark); rect(rx + 10, top + 8, 7, 5, C.red);
+          rect(rx + rw - 12, top + 8, 2, 14, C.woodDark); rect(rx + rw - 10, top + 8, 7, 5, "#f0c75a");
+        } else {
+          // 英雄纪念堂：奖杯架 + 半身像
+          rect(rx + 6, top + 20, 18, 2, C.wood2);
+          rect(rx + 9, top + 13, 6, 7, "#f0c75a"); rect(rx + 10, top + 10, 4, 3, "#fff6d6");
+          rect(mid + 2, bottom - 16, 10, 10, "#a89a7c"); rect(mid + 4, bottom - 20, 6, 5, "#a89a7c"); rect(mid + 5, bottom - 19, 1, 1, "#4a4458");
+        }
         break;
       case "library":
-        rect(rx + 8, top + 8, 14, FLOOR_HEIGHT - 16, C.wood1);
-        for (let i = 0; i < 3; i++) rect(rx + 9, top + 11 + i * 6, 12, 3, i % 2 ? "#c85a4a" : "#4f7ac8");
-        rect(mid + 8, top + 12, 2, FLOOR_HEIGHT - 20, C.wood2);
+        if (floorNo === 2) {
+          // 自习室：双书桌 + 台灯
+          rect(rx + 6, bottom - 14, 16, 6, C.wood1); rect(mid + 4, bottom - 14, 16, 6, C.wood1);
+          rect(rx + 10, bottom - 20, 8, 5, "#f4ecd7"); rect(mid + 8, bottom - 20, 8, 5, "#d9cfae");
+          rect(rx + 30, top + 12, 2, 10, C.woodDark); rect(rx + 27, top + 10, 8, 4, night ? "#ffe9a8" : "#e8c775");
+        } else {
+          // 观星阁：望远镜 + 星球仪
+          rect(mid - 2, top + 10, 3, 16, "#4a4458");
+          ctx.save(); ctx.translate(mid + 8, top + 14); ctx.rotate(-0.5);
+          rect(0, -3, 18, 6, "#5a5468"); rect(17, -4, 5, 8, "#8f8fb0");
+          ctx.restore();
+          ctx.fillStyle = "#6fa8dc"; ctx.beginPath(); ctx.arc(rx + 12, bottom - 16, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#79c66b"; ctx.beginPath(); ctx.arc(rx + 10, bottom - 18, 2, 0, Math.PI * 2); ctx.fill();
+        }
         break;
       case "studio":
-        rect(rx + 10, bottom - 16, 12, 8, C.wood1); rect(rx + 12, bottom - 22, 8, 6, "#3a4468"); rect(rx + 13, bottom - 21, 6, 4, "#7fd0ff");
-        rect(mid + 4, bottom - 16, 12, 8, C.wood1); rect(mid + 6, bottom - 22, 8, 6, "#3a4468"); rect(mid + 7, bottom - 21, 6, 4, "#cfe8ff");
+        if (floorNo === 2) {
+          // 测试间：双机台 + 缠线杆
+          rect(rx + 8, bottom - 16, 13, 10, C.wood1); rect(rx + 10, bottom - 22, 9, 6, "#3a4468"); rect(rx + 11, bottom - 21, 7, 4, "#7fd0ff");
+          rect(mid + 4, bottom - 16, 13, 10, C.wood1); rect(mid + 6, bottom - 22, 9, 6, "#3a4468"); rect(mid + 7, bottom - 21, 7, 4, "#cfe8ff");
+          const cursor = Math.floor(game.time * 2) % 2;
+          rect(rx + 12 + cursor * 2, bottom - 20, 2, 2, "#eaffff");
+        } else {
+          // 发布礼堂：讲台 + 横幅 + 掌机展示柜
+          rect(mid - 6, bottom - 14, 14, 8, C.wood1); rect(mid - 4, bottom - 18, 10, 4, "#c9a36e");
+          rect(rx + 8, top + 8, 26, 4, "#8f2c28"); rect(rx + 12, top + 9, 18, 1, "#f0c75a");
+          rect(rx + rw - 20, bottom - 14, 14, 8, "#2a2c3a"); rect(rx + rw - 18, bottom - 12, 4, 4, "#d9a441");
+        }
         break;
       default:
+        // 通用居家层：木箱 + 盆栽
         rect(mid - 5, bottom - 12, 12, 8, C.wood1);
+        rect(rx + rw - 14, bottom - 10, 8, 4, "#8a5a36"); rect(rx + rw - 12, bottom - 14, 4, 4, "#79c66b");
     }
   }
   function drawFloorConstruction(site, state, def) {
-    const x = snap(site.x), w = snap(site.w);
+    const x = snap(site.x) + (def.bodyX || 3), w = def.bodyW || (snap(site.w) - 6);
     const stackTop = floorStackTop({ type: state.type, floors: (state.floors || 1) + 1 });
     const base = TOWN_GROUND - stackTop + FLOOR_HEIGHT;
     const total = FLOOR_BUILD_TIME[(state.floors || 1) + 1] || 10;
     const progress = 1 - clamp(state.floorTimer / total, 0, 1);
     const h = Math.max(4, Math.round(FLOOR_HEIGHT * progress));
-    rect(x + 6, base - FLOOR_HEIGHT, 3, FLOOR_HEIGHT, C.plank);
-    rect(x + w - 9, base - FLOOR_HEIGHT, 3, FLOOR_HEIGHT, C.plank);
-    rect(x + 6, base - FLOOR_HEIGHT, w - 12, 2, C.plank);
-    rect(x + 6, base - Math.round(FLOOR_HEIGHT / 2), w - 12, 2, C.plank);
+    rect(x + 3, base - FLOOR_HEIGHT, 3, FLOOR_HEIGHT, C.plank);
+    rect(x + w - 6, base - FLOOR_HEIGHT, 3, FLOOR_HEIGHT, C.plank);
+    rect(x + 3, base - FLOOR_HEIGHT, w - 6, 2, C.plank);
+    rect(x + 3, base - Math.round(FLOOR_HEIGHT / 2), w - 6, 2, C.plank);
     if (h > 4) {
-      ctx.fillStyle = hexToRgba(def.tint, 0.42);
-      ctx.fillRect(x + 8, base - h, w - 16, h - 2);
+      ctx.fillStyle = hexToRgba(def.wall || def.tint, 0.5);
+      ctx.fillRect(x + 5, base - h, w - 10, h - 2);
     }
     rect(x + w / 2 - 34, base - FLOOR_HEIGHT - 14, 68, 12, C.parchment);
     box(x + w / 2 - 34, base - FLOOR_HEIGHT - 14, 68, 12, C.woodDark);
@@ -8793,7 +10388,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       const state = siteState(site.id);
       if (!state) paintEmptyLot(site, placing);
       else if (state.state === "building") paintConstruction(site, state);
-      else { paintFacility(site, state.type); drawUpperFloors(site, state); drawLevelBadge(site); }
+      else { paintFacility(site, state.type); drawSiteFinish(site, state.type); drawUpperFloors(site, state); drawLevelBadge(site); }
     }
     drawComboSparks();
   }
@@ -8801,29 +10396,90 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const state = siteState(site.id);
     const level = state?.level || 1;
     if (level < 2) return;
+    const def = floorDef(state?.type);
     const stackTop = floorStackTop(state);
-    const x = snap(site.x) + 56, y = stackTop ? TOWN_GROUND - stackTop - 10 : TOWN_GROUND - 118;
-    rect(x - 3, y - 3, 9 + level * 6, 10, "rgba(30,22,14,0.78)");
-    box(x - 3, y - 3, 9 + level * 6, 10, C.brass2);
+    const floors = state?.floors || 1;
+    const faceCenter = snap(site.x) + (def?.bodyX || 0) + Math.round((def?.bodyW || (snap(site.w) - 6)) / 2);
+    const badgeW = 9 + level * 6;
+    const x = faceCenter - Math.round(badgeW / 2);
+    const y = !stackTop ? TOWN_GROUND - 118 : floors > 1 ? TOWN_GROUND - stackTop - 38 : TOWN_GROUND - def.top - 6;
+    rect(x - 3, y - 3, badgeW, 10, "rgba(30,22,14,0.78)");
+    box(x - 3, y - 3, badgeW, 10, C.brass2);
     for (let i = 0; i < level; i++) {
       const sx = x + i * 6;
       rect(sx, y, 1, 3, C.brass0); rect(sx - 1, y + 1, 3, 1, C.brass0);
       rect(sx, y - 1, 1, 1, "#fff6d6"); rect(sx - 1, y + 3, 3, 1, C.brass1);
     }
   }
+  // 镇民 / 顾客与主角、NPC 使用同一套 20×30 猎人骨骼；
+  // 按发色与衣色生成外观并缓存成小图，避免几十个小人每帧重画骨骼。
+  const CITIZEN_LOOKS = new Map();
+  function citizenLook(color, hair, kind) {
+    const key = `${color}|${hair}|${kind}`;
+    let look = CITIZEN_LOOKS.get(key);
+    if (!look) {
+      const noble = kind === "noble", adventurer = kind === "adventurer";
+      look = {
+        hair: noble ? "bob" : "short", outfit: noble ? "coat" : "tunic", coat: noble,
+        weapon: null, sleeve: "long", pauldron: false,
+        hat: adventurer ? "cap" : noble ? "tricorn" : null,
+        H: hair, h: shade(hair, 0.75), T: "#3a2a24", t: shade(color, 0.8),
+        A: color, a: shade(color, 0.72), B: shade(color, 0.58),
+        P: "#4a4238", p: "#363026", F: "#2a2220", X: shade(color, 1.25)
+      };
+      CITIZEN_LOOKS.set(key, look);
+    }
+    return look;
+  }
+  const CITIZEN_SPRITES = new Map();
+  function citizenSprite(look, run) {
+    const mature = isMatureVisual();
+    const key = `${look.H}|${look.A}|${look.outfit}|${look.hat}|${run}|${mature ? 1 : 0}`;
+    let sprite = CITIZEN_SPRITES.get(key);
+    if (sprite) return sprite;
+    sprite = document.createElement("canvas");
+    sprite.width = 20; sprite.height = 34;
+    const g2 = sprite.getContext("2d");
+    g2.imageSmoothingEnabled = false;
+    const prev = ctx;
+    ctx = g2;
+    try {
+      ctx.save();
+      ctx.translate(0, 4);
+      if (mature) { ctx.translate(0, 30); ctx.scale(0.92, 1.10); ctx.translate(0, -30); }
+      drawHeroModel({ look, color: look.A }, "idle", run, 0, { portrait: true });
+      ctx.restore();
+    } finally {
+      ctx = prev;
+    }
+    CITIZEN_SPRITES.set(key, sprite);
+    return sprite;
+  }
+  function drawCitizen(look, bx, by, dir, run) {
+    const sprite = citizenSprite(look, run);
+    ctx.save();
+    ctx.translate(dir < 0 ? bx + 20 : bx, by - 12);
+    if (dir < 0) ctx.scale(-1, 1);
+    ctx.drawImage(sprite, 0, 0);
+    ctx.restore();
+  }
   function drawResident(resident) {
     const bx = snap(resident.x);
     const by = snap(408) + 1 + depthOffset(resident);
-    const frame = Math.floor(resident.walk) % 2;
     const isCat = resident.id % 4 === 0;
-    const legs = isCat ? (frame ? VILLAGER_LEGS.catB : VILLAGER_LEGS.catA) : (frame ? VILLAGER_LEGS.humanB : VILLAGER_LEGS.humanA);
-    const sprite = VILLAGER_TOP[isCat ? "cat" : "human"].concat(legs);
     const shadow = depthShadow(resident, 10);
-    rect(bx + 2, by + 20, shadow.w, 1, `rgba(0,0,0,${shadow.a})`);
-    blit(sprite, bx, by, {
-      H: resident.hair, h: shade(resident.hair, 0.75), S: C.skin, s: C.skinShade, E: "#2a1f1a",
-      n: "#d8705a", B: C.wood2, C: resident.color, c: shade(resident.color, 0.72), W: C.cloth
-    }, resident.dir < 0);
+    rect(Math.round(isCat ? bx + 2 : bx + 10 - shadow.w / 2), by + 20, shadow.w, 1, `rgba(0,0,0,${shadow.a})`);
+    if (isCat) {
+      const frame = Math.floor(resident.walk) % 2;
+      const sprite = VILLAGER_TOP.cat.concat(frame ? VILLAGER_LEGS.catB : VILLAGER_LEGS.catA);
+      blitVillager(sprite, bx, by, {
+        H: resident.hair, h: shade(resident.hair, 0.75), S: C.skin, s: C.skinShade, E: "#2a1f1a",
+        n: "#d8705a", B: C.wood2, C: resident.color, c: shade(resident.color, 0.72), W: C.cloth
+      }, resident.dir < 0);
+      return;
+    }
+    const moving = resident.wait <= 0 && Math.abs((resident.targetX ?? resident.x) - resident.x) >= 6;
+    drawCitizen(citizenLook(resident.color, resident.hair, "resident"), bx, by, resident.dir, moving ? Math.floor(resident.walk) & 3 : -1);
   }
   function paintBeast(speciesId, bx, by, flip = false, scale = 1) {
     const species = BEAST_SPECIES[speciesId];
@@ -8903,25 +10559,28 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
 
   function drawAdventurer(adv, label = "") {
-    const cls = ADV_CLASSES[adv.cls];
+    const cls = ADV_CLASSES[adv.cls] || ADV_CLASSES.sword;
+    // 冒险者 / 镇民与主角共用同一套骨骼模型；只按身份换装，不再用小人拼贴
+    const look = adv.look || NPC_HUNTER_LOOKS[adv.npcId] || ADV_LOOKS[adv.cls] || ADV_LOOKS.sword;
+    const model = { look, color: cls.color };
     const bx = snap(adv.x);
     const by = snap(408) + 1 + depthOffset(adv);
-    const frame = Math.floor(adv.walk) % 2;
-    const sprite = VILLAGER_TOP.human.concat(frame ? VILLAGER_LEGS.humanB : VILLAGER_LEGS.humanA);
+    // 只有真正在街上走动时才播放跑步帧；站立 / 交谈时保持待机
+    const walking = adv.targetX !== undefined && Math.abs(adv.targetX - adv.x) >= 6;
+    const run = walking ? Math.floor(adv.walk) & 3 : -1;
     const shadow = depthShadow(adv, 10);
-    rect(bx + 2, by + 20, shadow.w, 1, `rgba(0,0,0,${shadow.a})`);
-    rect(bx + (adv.dir > 0 ? 0 : 11), by + 6, 2, 12, C.iron1);
-    blit(sprite, bx, by, {
-      H: C.iron1, h: C.iron2, S: C.skin, s: C.skinShade, E: "#2a1f1a", B: C.wood2,
-      C: cls.color, c: shade(cls.color, 0.72), W: C.cloth
-    }, adv.dir < 0);
-    rect(bx + 5, by - 2, 3, 2, cls.color);
-    const badge = label || `Lv.${adv.level}`;
+    rect(Math.round(bx + 10 - shadow.w / 2), by + 20, shadow.w, 1, `rgba(0,0,0,${shadow.a})`);
+    ctx.save();
+    // 模型脚底在局部 y=30，整体上移 8px 对齐原来的行人身高基准线
+    ctx.translate(adv.dir < 0 ? bx + 20 : bx, by - 8);
+    if (adv.dir < 0) ctx.scale(-1, 1);
+    drawHeroModel(model, "idle", run, game.time, {});
+    ctx.restore();    const badge = label || `Lv.${adv.level}`;
     const badgeWidth = Math.max(21, Math.ceil(measure(badge, 10)) + 8);
-    const badgeX = Math.round(bx + 6 - badgeWidth / 2);
-    rect(badgeX, by - 10, badgeWidth, 9, C.uiBg);
-    rect(badgeX + 1, by - 9, badgeWidth - 2, 1, C.uiLineDark);
-    text(badge, bx + 6, by - 9, C.uiText, 10, "center");
+    const badgeX = Math.round(bx + 10 - badgeWidth / 2);
+    rect(badgeX, by - 20, badgeWidth, 9, C.uiBg);
+    rect(badgeX + 1, by - 19, badgeWidth - 2, 1, C.uiLineDark);
+    text(badge, bx + 10, by - 19, C.uiText, 10, "center");
   }
 
   // ---------- 婚礼绘制（缓冲坐标） ----------
@@ -9004,13 +10663,17 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
 
     drawInteriorWall(decor, def, groundY, t);
     drawInteriorFloor(decor, def, groundY, t);
-    if (decor.window === "left") drawInteriorWindow(52, 44, 88, 68, t, 1);
-    else if (decor.window === "right") drawInteriorWindow(340, 42, 94, 72, t, -1);
+    if (decor.window === "left") drawInteriorWindow(52, 44, 88, 68, t, 1, decor);
+    else if (decor.window === "right") drawInteriorWindow(340, 42, 94, 72, t, -1, decor);
     drawInteriorDoor(groundY, def, decor);
     drawInteriorCeiling(decor, t);
 
     // 主题道具（在柜台与人物之前，作为背景层）
     drawInteriorProps(def, t);
+    // 主题精修层：吊牌 / 摆件 / 动效小物
+    drawInteriorExtras(def, t);
+    // 主题氛围陈设：补满墙面与地面的留白，各店互不相同但共用同一套像素画法
+    drawInteriorDressing(def, decor, t);
 
     // 常驻人影（公会里的冒险者、图书馆的读者……）
     const guestLabels = { inn: "住客", guild: "冒险者", library: "读者", studio: "员工" };
@@ -9023,7 +10686,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (def.keeper && decor.counter !== "none") {
       ctx.save();
       ctx.translate(0, -44);
-      drawAdventurer({ cls: def.keeperCls, x: INTERIOR_COUNTER_X + 70, dir: -1, walk: 0 }, `${def.keeper}`);
+      const keeperNpc = NPC_DEFS.find(entry => entry.name === def.keeper);
+      drawAdventurer({ cls: def.keeperCls, npcId: keeperNpc?.id, x: INTERIOR_COUNTER_X + 70, dir: -1, walk: 0 }, `${def.keeper}`);
       ctx.restore();
     }
 
@@ -9032,9 +10696,12 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     drawPlayer(game.player);
     drawInteriorAmbient(decor, t);
 
+    // 夜里室内整体偏冷的薄暮色，衬托窗外的月亮与柜台暖光
+    if (isNight()) { ctx.fillStyle = "rgba(22,20,48,0.18)"; ctx.fillRect(0, 0, BW, BH); }
+
     const vig = ctx.createRadialGradient(BW / 2, BH / 2, 120, BW / 2, BH / 2, 300);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(0,0,0,0.32)");
+    vig.addColorStop(1, "rgba(0,0,0,0.42)");
     ctx.fillStyle = vig; ctx.fillRect(0, 0, BW, BH);
   }
 
@@ -9075,8 +10742,19 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       rect(0, 152, BW, 2, shade(base, 1.25));
       for (let x = 4; x < BW; x += 26) { rect(x, 160, 22, groundY - 168, shade(base, 0.77)); rect(x, 160, 22, 1, shade(base, 1.12)); }
     }
-    ctx.fillStyle = "rgba(255,220,170,0.05)";
+    ctx.fillStyle = "rgba(185,195,210,0.06)";
     ctx.fillRect(0, 0, BW, groundY);
+    // 墙脚环境光遮蔽 + 左右墙角压暗，让平视房间有体积感
+    const ao = ctx.createLinearGradient(0, groundY - 26, 0, groundY);
+    ao.addColorStop(0, "rgba(0,0,0,0)");
+    ao.addColorStop(1, "rgba(0,0,0,0.20)");
+    ctx.fillStyle = ao; ctx.fillRect(0, groundY - 26, BW, 26);
+    const lv = ctx.createLinearGradient(0, 0, 26, 0);
+    lv.addColorStop(0, "rgba(0,0,0,0.16)"); lv.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = lv; ctx.fillRect(0, 0, 26, groundY);
+    const rv = ctx.createLinearGradient(BW - 26, 0, BW, 0);
+    rv.addColorStop(0, "rgba(0,0,0,0)"); rv.addColorStop(1, "rgba(0,0,0,0.16)");
+    ctx.fillStyle = rv; ctx.fillRect(BW - 26, 0, 26, groundY);
   }
 
   // ---- 室内：地面 ----
@@ -9125,23 +10803,64 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       }
     }
     rect(0, groundY, BW, 2, "rgba(255,255,255,0.09)");
+    // 靠墙一侧的地面阴影，拉出前后景
+    const fs = ctx.createLinearGradient(0, groundY, 0, groundY + 22);
+    fs.addColorStop(0, "rgba(0,0,0,0.24)");
+    fs.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = fs; ctx.fillRect(0, groundY, BW, 22);
   }
 
   // ---- 室内：窗 ----
-  function drawInteriorWindow(x, y, w, h, t, dir) {
+  function drawInteriorWindow(x, y, w, h, t, dir, decor) {
+    const night = isNight();
     rect(x - 4, y - 4, w + 8, h + 8, "#3a2a1e");
     const sky = ctx.createLinearGradient(0, y + 4, 0, y + h - 4);
-    sky.addColorStop(0, "#8fd0ec");
-    sky.addColorStop(1, "#dff0d8");
+    if (night) { sky.addColorStop(0, "#131a30"); sky.addColorStop(1, "#2c3a58"); }
+    else { sky.addColorStop(0, "#8fd0ec"); sky.addColorStop(1, "#dff0d8"); }
     ctx.fillStyle = sky; ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
-    rect(x + 4, y + h - 18, w - 8, 14, "#9fc06a");
-    rect(x + 8, y + h - 22, 16, 5, "#78a552");
+    if (night) {
+      // 夜空：月亮 + 星
+      ctx.fillStyle = "#f3ecc9";
+      ctx.beginPath(); ctx.arc(x + w - 26, y + 20, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#2c3a58";
+      ctx.beginPath(); ctx.arc(x + w - 30, y + 18, 6, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 10; i++) {
+        ctx.globalAlpha = 0.4 + Math.abs(Math.sin(t * 1.2 + i)) * 0.5;
+        rect(x + 8 + (i * 29) % (w - 16), y + 8 + (i * 17) % (h - 26), 1, 1, "#e8eeff");
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      rect(x + 4, y + h - 18, w - 8, 14, "#9fc06a");
+      rect(x + 8, y + h - 22, 16, 5, "#78a552");
+      rect(x + w - 34, y + h - 24, 14, 6, "#6f9a4a");
+      blob(x + 18 + Math.sin(t * 0.3) * 4, y + 16, 12, 4, "rgba(255,255,255,0.72)");
+      blob(x + w - 28, y + 30, 9, 3, "rgba(255,255,255,0.50)");
+    }
     rect(x + w / 2 - 2, y + 4, 4, h - 8, "#3a2a1e");
     rect(x + 4, y + h / 2 - 1, w - 8, 3, "#3a2a1e");
-    rect(x + 9, y + 9, 20, 2, "rgba(255,255,255,0.55)");
+    if (!night) rect(x + 9, y + 9, 20, 2, "rgba(255,255,255,0.55)");
+    // 窗台
+    rect(x - 6, y + h + 2, w + 12, 4, "#6a4426");
+    rect(x - 6, y + h + 2, w + 12, 1, "#8a5a36");
+    // 窗帘与帘杆（按墙体风格取色）
+    const curtain = decor && (decor.wallStyle === "stone" ? "#4f6a54" : decor.wallStyle === "plaster" ? "#c9b48a" : "#7a3e32");
+    rect(x - 12, y - 8, w + 24, 2, "#40291a");
+    rect(x - 10, y - 6, 8, h + 10, curtain);
+    rect(x + w + 2, y - 6, 8, h + 10, curtain);
+    for (let i = 0; i < 3; i++) {
+      rect(x - 8 + i * 2, y - 4, 1, h + 6, "rgba(0,0,0,0.18)");
+      rect(x + w + 4 + i * 2, y - 4, 1, h + 6, "rgba(0,0,0,0.18)");
+    }
+    rect(x - 11, y + 16, 10, 2, "#c9963a");
+    rect(x + w + 1, y + 16, 10, 2, "#c9963a");
+    // 窗台盆栽
+    rect(x + w - 24, y + h - 4, 10, 6, "#8f5a3a");
+    rect(x + w - 23, y + h - 5, 8, 2, "#b8744a");
+    blob(x + w - 19, y + h - 9, 4, 3, "#6f9a4a");
+    blob(x + w - 24, y + h - 8, 3, 2, "#8fb45a");
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = "rgba(255,238,190,0.07)";
+    ctx.fillStyle = night ? "rgba(160,190,255,0.05)" : "rgba(255,238,190,0.07)";
     ctx.beginPath();
     if (dir >= 0) {
       ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + w - 4, y + 4);
@@ -9152,6 +10871,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     }
     ctx.closePath(); ctx.fill();
     ctx.restore();
+    if (night) lightPool(x + w / 2, y + h, 54, "#bfd4ff", 0.06);
   }
 
   // ---- 室内：门 ----
@@ -9323,12 +11043,30 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         rect(96, 60, 74, 92, "#4a3226");
         for (let i = 0; i < 6; i++) rect(100 + i * 11, 148 - i * 14, 66 - i * 11, 6, "#6a4426");
         rect(96, 56, 74, 5, "#b8854f");
-        // 壁炉
+        // 壁炉：石砌炉体 + 木壁炉架 + 吊锅
         rect(150, 150, 84, 74, "#6b5c4e");
+        for (let y = 154, row = 0; y < 170; y += 8, row++) {
+          for (let x = 152 + (row % 2 ? 6 : 0); x < 230; x += 14) {
+            rect(x, y, 12, 6, shade("#6b5c4e", 1.05 + (row % 3) * 0.03));
+            rect(x, y + 6, 13, 1, "rgba(30,24,20,0.28)");
+          }
+        }
+        rect(146, 144, 92, 5, "#8a5a36");
+        rect(146, 144, 92, 1, "#b8854f");
         rect(158, 170, 68, 50, "#2a1c14");
+        rect(158, 170, 68, 3, "rgba(0,0,0,0.35)");
+        // 吊锅
+        rect(191, 149, 1, 13, "#3a2a1e");
+        blob(192, 170, 10, 6, "#3a3430");
+        rect(182, 166, 20, 2, "#5a5048");
+        rect(184, 172, 16, 1, "rgba(0,0,0,0.4)");
         for (let i = 0; i < 4; i++) {
           const fh = 10 + Math.sin(t * 9 + i * 1.7) * 5;
           rect(168 + i * 14, 214 - fh, 8, fh, i % 2 ? "#ff7a2e" : "#ffb347");
+        }
+        for (let i = 0; i < 5; i++) {
+          const ex = 166 + i * 13, ey = 212 - (i % 2) * 2;
+          rect(ex, ey, 2, 1, i % 2 ? "#ffd98a" : "#ff7a2e");
         }
         lightPool(192, 200, 74, "#ff9a4a", 0.16 + Math.sin(t * 8) * 0.02);
         // 酒桶与长凳
@@ -9409,12 +11147,28 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         break;
       }
       case "bakery": {
-        // 烤炉（圆拱）
+        // 烤炉（圆拱）：砖缝 + 拱边 + 炉口暖光
         rect(140, 120, 96, 104, "#8a5a36");
         for (let i = 0; i < 8; i++) rect(142 + i * 12, 118 - Math.round(Math.sin((i / 7) * Math.PI) * 10), 12, 10, "#8a5a36");
+        for (let y = 126, row = 0; y < 176; y += 9, row++) {
+          for (let x = 144 + (row % 2 ? 7 : 0); x < 234; x += 15) {
+            rect(x, y, 13, 7, shade("#8a5a36", 1.03 + (row % 3) * 0.035));
+            rect(x, y + 7, 14, 1, "rgba(40,24,14,0.28)");
+          }
+        }
+        rect(154, 172, 68, 4, "#5a3a24");
+        rect(154, 172, 4, 50, "#5a3a24");
+        rect(218, 172, 4, 50, "#5a3a24");
         rect(156, 176, 64, 46, "#2a1c14");
+        rect(156, 176, 64, 2, "rgba(0,0,0,0.4)");
         lightPool(188, 196, 70, "#ff9a4a", 0.13 + Math.sin(t * 7) * 0.02);
-        for (let i = 0; i < 3; i++) { rect(164 + i * 18, 208, 12, 8, "#d9a441"); }
+        // 炉口里慢慢鼓起的面包
+        const rise = Math.round(Math.sin(t * 0.8) * 1);
+        for (let i = 0; i < 3; i++) { rect(164 + i * 18, 208 - rise, 12, 8 + rise, "#d9a441"); rect(166 + i * 18, 207 - rise, 8, 2, "#f4e0a0"); }
+        // 挂着的面包铲
+        rect(246, 126, 2, 34, "#6d4a33");
+        rect(242, 158, 10, 6, "#b8854f");
+        rect(243, 159, 8, 2, "rgba(255,244,214,0.30)");
         // 面包架
         rect(300, 88, 132, 82, "#5e3c22");
         for (let row = 0; row < 2; row++) {
@@ -9608,34 +11362,489 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     }
   }
 
+  // ---------- 室内精修：每个主题的第二层陈设（挂在主题道具之后、人物之前） ----------
+  function drawInteriorExtras(def, t) {
+    const theme = def.theme;
+    switch (theme) {
+      case "inn": {
+        // 吧台酒瓶架 + 菜单板 + 吊灯 + 打盹的猫
+        rect(322, 96, 130, 6, "#5e3c22");
+        for (let i = 0; i < 7; i++) { rect(328 + i * 18, 82, 7, 14, ["#6fa8dc", "#79c66b", "#c8453a", "#d9a441"][i % 4]); rect(329 + i * 18, 79, 5, 3, "#d9cfae"); }
+        rect(96, 44, 56, 40, "#40291a"); rect(100, 48, 48, 32, "#2e2418");
+        text("菜 单", 124, 56, "#ffe9b8", 10, "center");
+        for (let i = 0; i < 3; i++) rect(104, 62 + i * 7, 40 - i * 6, 1, "#b08a58");
+        rect(296, 0, 2, 30, "#3a2a1e"); rect(284, 30, 26, 4, "#40291a"); rect(288, 34, 18, 6, "#ffe9a8");
+        lightPool(297, 40, 70, "#ffd98a", 0.12);
+        rect(322, 200, 18, 8, "#e8b04a"); rect(336, 198, 8, 6, "#e8b04a");
+        rect(318, 202 + Math.round(Math.sin(t * 3) * 1), 5, 3, "#c98f33");
+        break;
+      }
+      case "shop": {
+        // 悬挂价签牌（轻摆）+ 收银钱箱
+        for (let i = 0; i < 3; i++) {
+          const sway = Math.round(Math.sin(t * 1.6 + i * 1.4) * 2);
+          rect(150 + i * 90, 36, 1, 10, "#3a2a1e");
+          rect(144 + i * 90 + sway, 46, 13, 10, "#f4ecd7"); box(144 + i * 90 + sway, 46, 13, 10, "#40291a");
+          rect(147 + i * 90 + sway, 50, 7, 1, "#c8453a");
+        }
+        rect(438, 196, 26, 16, "#8f6424"); rect(438, 196, 26, 3, "#f0c75a"); rect(448, 200, 6, 2, "#8f6424");
+        break;
+      }
+      case "forge": {
+        // 风箱（缓慢压缩）+ 淬火桶蒸汽 + 挂具横杆
+        const pump = Math.round(Math.abs(Math.sin(t * 1.2)) * 6);
+        rect(60, 120, 40, 22, "#6e5134"); rect(60 + pump, 124, 36 - pump, 14, "#8a5a36");
+        rect(98, 128, 8, 4, "#5e3c22");
+        rect(104, 196, 30, 24, "#5e3c22"); rect(106, 200, 26, 18, "#3f5a6a");
+        for (let i = 0; i < 3; i++) {
+          const py = 200 - ((t * 12 + i * 14) % 36);
+          ctx.globalAlpha = Math.max(0, (200 - py) / 40) * 0.5;
+          ctx.fillStyle = "#dfeef2";
+          ctx.beginPath(); ctx.arc(114 + i * 5, py, 3 + (i % 2) * 2, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        rect(396, 78, 60, 3, "#5e3c22");
+        for (let i = 0; i < 4; i++) { rect(402 + i * 14, 81, 2, 14, "#727c87"); rect(399 + i * 14, 95, 8, 5, "#8f6424"); }
+        break;
+      }
+      case "potion": {
+        // 晾草架（轻摆）+ 标本罐 + 天平
+        rect(88, 60, 150, 3, "#5e3c22");
+        for (let i = 0; i < 5; i++) {
+          const sway = Math.round(Math.sin(t * 1.5 + i * 1.1) * 2);
+          rect(98 + i * 26 + sway, 63, 1, 7, "#4d6b3a");
+          rect(94 + i * 26 + sway, 70, 9, 7, "#6f9a4a");
+        }
+        rect(250, 178, 14, 18, "#a7c4b0"); rect(251, 182, 12, 10, "#79c66b"); rect(250, 176, 14, 3, "#d9cfae");
+        rect(268, 182, 14, 14, "#a7c4b0"); rect(269, 186, 12, 8, "#8fd0ec"); rect(268, 180, 14, 3, "#d9cfae");
+        rect(350, 176, 3, 20, "#8f6424"); rect(340, 172, 24, 2, "#c9963a");
+        rect(338, 174, 6, 4, "#c9963a"); rect(360, 174, 6, 4, "#c9963a");
+        break;
+      }
+      case "bakery": {
+        // 悬挂面包篮（轻摆）+ 价目黑板
+        for (let i = 0; i < 2; i++) {
+          const sway = Math.round(Math.sin(t * 1.4 + i) * 2);
+          rect(262 + i * 60 + sway, 40, 1, 9, "#3a2a1e");
+          rect(254 + i * 60 + sway, 49, 17, 6, "#c9a36e");
+          rect(256 + i * 60 + sway, 46, 13, 4, "#d9a441");
+        }
+        rect(96, 44, 58, 42, "#40291a"); rect(100, 48, 50, 34, "#2e2418");
+        text("今日烘焙", 125, 56, "#ffe9b8", 10, "center");
+        for (let i = 0; i < 2; i++) rect(104, 64 + i * 8, 42 - i * 8, 1, "#b08a58");
+        break;
+      }
+      case "farm": {
+        // 谷仓阁楼圆窗（暖光）+ 种子袋 + 锄头
+        ctx.fillStyle = "#2a1c14"; ctx.beginPath(); ctx.arc(300, 76, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffd98a"; ctx.beginPath(); ctx.arc(300, 76, 12, 0, Math.PI * 2); ctx.fill();
+        rect(288, 75, 24, 2, "#2a1c14"); rect(299, 64, 2, 24, "#2a1c14");
+        rect(380, 196, 22, 26, "#e0d6b8"); rect(380, 196, 22, 3, "#f4ecd7"); rect(384, 192, 14, 5, "#c9bfa0");
+        rect(408, 170, 3, 52, "#8f6b44"); rect(404, 166, 12, 5, "#727c87");
+        break;
+      }
+      case "guild": {
+        // 英雄盾徽 + 委托信箱
+        rect(360, 44, 34, 38, "#c9963a"); box(360, 44, 34, 38, "#8f6424");
+        rect(366, 50, 22, 26, "#8f2c28"); rect(372, 56, 10, 10, "#f0c75a");
+        rect(300, 100, 24, 30, "#5e3c22"); rect(302, 102, 20, 24, "#40291a");
+        rect(308, 96, 8, 4, "#c9a36e");
+        break;
+      }
+      case "library": {
+        // 地球仪 + 阅读区地毯
+        rect(220, 178, 3, 26, "#5e3c22"); rect(212, 202, 20, 6, "#8a5a36");
+        ctx.fillStyle = "#6fa8dc"; ctx.beginPath(); ctx.arc(221, 172, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#79c66b"; ctx.beginPath(); ctx.arc(217, 168, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(226, 176, 4, 0, Math.PI * 2); ctx.fill();
+        rect(160, 210, 120, 10, "rgba(140,60,40,0.35)");
+        break;
+      }
+      case "training": {
+        // 训练纪录牌 + 跳马
+        rect(240, 44, 64, 30, "#40291a"); rect(244, 48, 56, 22, "#2e2418");
+        text("训练纪录", 272, 56, "#ffe9b8", 10, "center");
+        rect(250, 62, 44, 1, "#b08a58");
+        rect(150, 190, 26, 8, "#c9a36e"); rect(156, 198, 4, 22, "#6e5134"); rect(168, 198, 4, 22, "#6e5134");
+        break;
+      }
+      case "spring": {
+        // 竹丛 + 温泉蛋锅
+        for (let i = 0; i < 3; i++) {
+          const bx = 60 + i * 9, bh = 60 + i * 9;
+          rect(bx, 190 - bh, 4, bh, i % 2 ? "#8fb45a" : "#6f9a4a");
+          for (let n = 0; n < 3; n++) rect(bx - 3, 190 - bh + 8 + n * 12, 10, 2, "#8fb45a");
+        }
+        rect(330, 198, 22, 10, "#4e4238"); rect(333, 194, 16, 6, "#5c656e");
+        rect(337, 192, 3, 3, "#f4ecd7"); rect(344, 191, 3, 3, "#f4ecd7");
+        break;
+      }
+      case "studio": {
+        // 吊扇（旋转）+ 奖杯架
+        rect(240, 0, 2, 22, "#3a3d4e"); rect(230, 22, 22, 4, "#2a2c3a");
+        ctx.save(); ctx.translate(241, 28); ctx.rotate(t * 4);
+        for (let i = 0; i < 3; i++) { ctx.rotate(Math.PI * 2 / 3); rect(0, -1, 22, 3, "#5a5e70"); }
+        ctx.restore();
+        rect(320, 60, 90, 4, "#5e3c22");
+        for (let i = 0; i < 3; i++) { rect(330 + i * 28, 50, 10, 10, "#f0c75a"); rect(332 + i * 28, 46, 6, 4, "#fff6d6"); rect(329 + i * 28, 60, 12, 2, "#8f6424"); }
+        break;
+      }
+      case "golden": {
+        // 大天平 + 红毯台阶
+        rect(260, 160, 4, 40, "#8f6424"); rect(244, 156, 36, 3, "#c9963a");
+        for (const px of [244, 276]) { rect(px - 6, 159, 12, 2, "#c9963a"); rect(px - 4, 161, 2, 8, "#c9963a"); rect(px + 2, 161, 2, 8, "#c9963a"); rect(px - 6, 169, 12, 3, "#f0c75a"); }
+        rect(180, 224, 200, 6, "#8f2c28"); rect(180, 224, 200, 1, "#f0c75a");
+        break;
+      }
+      case "startower": {
+        // 悬浮水晶（上下漂）+ 星盘底座
+        const fy = 150 + Math.round(Math.sin(t * 1.8) * 4);
+        rect(288, fy, 10, 14, "#9fe8ff"); rect(290, fy - 3, 6, 3, "#d0f2ff");
+        ctx.globalAlpha = 0.35; rect(286, fy + 18, 14, 2, "#9fe8ff"); ctx.globalAlpha = 1;
+        lightPool(293, fy + 7, 40, "#9fe8ff", 0.12);
+        rect(220, 196, 40, 6, "#4a4458"); rect(232, 184, 16, 12, "#5a5468");
+        break;
+      }
+      case "warehouse": {
+        // 滑轮吊钩（轻摆）+ 记数板
+        const hookSway = Math.round(Math.sin(t * 1.2) * 3);
+        rect(220, 44, 2, 12, "#40291a"); rect(216, 56, 10, 6, "#8f6424");
+        rect(220 + hookSway, 62, 1, 22, "#727c87");
+        rect(217 + hookSway, 84, 7, 9, "#727c87"); box(217 + hookSway, 84, 7, 9, "#3f454e");
+        rect(340, 60, 50, 36, "#40291a"); rect(344, 64, 42, 28, "#2e2418");
+        for (let i = 0; i < 4; i++) rect(348, 68 + i * 6, 36 - i * 5, 1, "#b08a58");
+        break;
+      }
+      default: break;
+    }
+  }
+
+  // ---------- 室内氛围层：按主题补墙面 / 地面陈设（在人物与柜台之前绘制） ----------
+  // 目标：让每栋建筑的室内不再是同一个空房间；但所有物件都复用 C 调色板 + 1px 描边，
+  // 与首层外观、楼上剖面保持同一套画风。
+  function drawInteriorDressing(def, decor, t) {
+    const theme = def.theme;
+    // 统一的壁灯：木托 + 暖光，避免每个房间只靠天花板灯
+    const wallLamp = (lx, ly, color = "#ffd98a") => {
+      rect(lx, ly, 2, 9, "#40291a");
+      rect(lx - 3, ly + 8, 8, 3, "#3a2a1e");
+      rect(lx - 2, ly + 9, 6, 4, color);
+      rect(lx, ly + 10, 2, 2, "#fff6d6");
+      lightPool(lx + 1, ly + 12, 46, color, 0.09);
+    };
+    // 地面小地毯：梯形透视，区分每间店的主色
+    const rug = (x, w, c1, c2) => {
+      ctx.fillStyle = "rgba(20,14,10,0.25)";
+      ctx.beginPath(); ctx.moveTo(x + 14, 210); ctx.lineTo(x + w - 14, 210); ctx.lineTo(x + w - 6, 222); ctx.lineTo(x + 6, 222); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.moveTo(x + 16, 211); ctx.lineTo(x + w - 16, 211); ctx.lineTo(x + w - 9, 220); ctx.lineTo(x + 9, 220); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.moveTo(x + 26, 214); ctx.lineTo(x + w - 26, 214); ctx.lineTo(x + w - 18, 218); ctx.lineTo(x + 18, 218); ctx.closePath(); ctx.fill();
+      rect(x + 9, 220, w - 18, 1, c2);
+      for (let i = x + 10; i < x + w - 10; i += 6) rect(i, 221, 2, 1, "rgba(255,244,214,0.22)");
+    };
+    switch (theme) {
+      case "inn": {
+        // 鹿角标本 + 挂着的蒜串 + 壁灯 + 地毯
+        rect(252, 50, 3, 18, C.bone2); rect(249, 54, 9, 2, C.bone1); rect(249, 60, 7, 2, C.bone1);
+        rect(262, 54, 9, 2, C.bone1); rect(262, 60, 7, 2, C.bone1); rect(253, 46, 1, 5, C.woodDark);
+        for (let i = 0; i < 4; i++) { rect(214 + i * 6, 66, 4, 5, "#e8dcc0"); rect(215 + i * 6, 71, 2, 3, "#c9bfa0"); }
+        rect(210, 58, 1, 9, C.woodDark); rect(210, 62, 26, 1, C.woodDark);
+        // 右侧墙上酒架
+        rect(376, 100, 80, 4, C.wood2);
+        for (let i = 0; i < 5; i++) { rect(382 + i * 15, 90, 7, 10, ["#6fa8dc", "#79c66b", "#c8453a", "#d9a441", "#8fd0ec"][i]); rect(383 + i * 15, 88, 5, 2, C.cloth); }
+        wallLamp(300, 108);
+        rug(296, 120, "#6e4030", "#8a5040");
+        break;
+      }
+      case "shop": {
+        // 矮展示台 + 挂秤 + 地毯
+        rect(170, 178, 96, 5, C.plank); rect(174, 183, 4, 28, C.wood2); rect(258, 183, 4, 28, C.wood2);
+        for (let i = 0; i < 4; i++) { rect(180 + i * 22, 170, 12, 8, ["#c8453a", "#d9a441", "#6fa8dc", "#79c66b"][i]); rect(182 + i * 22, 168, 8, 2, C.cloth); }
+        rect(300, 106, 2, 10, C.woodDark); rect(292, 116, 18, 2, C.brass1);
+        rect(292, 118, 7, 7, C.brass1); rect(303, 118, 7, 7, C.brass1);
+        wallLamp(252, 100, "#ffe1a0");
+        rug(176, 100, "#6e5436", "#8a6a44");
+        break;
+      }
+      case "forge": {
+        // 墙上盾牌 + 挂钳 + 煤堆
+        rect(244, 88, 44, 8, C.woodDark);
+        rect(250, 78, 32, 26, C.iron2); box(250, 78, 32, 26, C.iron1);
+        rect(258, 84, 16, 12, C.brass1); rect(264, 88, 4, 4, C.iron0);
+        for (let i = 0; i < 3; i++) { rect(248 + i * 14, 96, 3, 14, C.iron1); rect(246 + i * 14, 108, 7, 4, C.iron2); }
+        rect(122, 214, 26, 10, "#2a2622");
+        for (let i = 0; i < 5; i++) blob(126 + i * 5, 220 - (i % 2), 3, 2, i % 2 ? "#4e4238" : "#3a342e");
+        wallLamp(304, 104, "#ffb36a");
+        rug(160, 76, "#5a3a2a", "#6e4834");
+        break;
+      }
+      case "potion": {
+        // 草药挂帘 + 药瓶壁架 + 研钵台
+        rect(178, 48, 1, 14, C.woodDark); rect(178, 62, 96, 2, C.wood2);
+        for (let i = 0; i < 7; i++) {
+          const sway = Math.round(Math.sin(t * 1.4 + i) * 1);
+          rect(184 + i * 13 + sway, 64, 1, 8, "#4d6b3a");
+          rect(181 + i * 13 + sway, 72, 7, 6, ["#6f9a4a", "#557a3c", "#8fb45a"][i % 3]);
+        }
+        rect(226, 96, 74, 4, C.wood2);
+        for (let i = 0; i < 5; i++) { rect(232 + i * 14, 84, 8, 12, ["#79c66b", "#8fd0ec", "#d69aff", "#ffb07a", "#c8453a"][i]); rect(233 + i * 14, 82, 6, 2, C.cloth); }
+        // 左侧墙上的草药标本挂框
+        rect(112, 92, 40, 30, C.wood2); rect(115, 95, 34, 24, "#d8c898");
+        blob(123, 106, 5, 6, "#557a3c"); rect(122, 112, 2, 6, "#8f6b44");
+        rect(134, 101, 10, 2, "#8f6b44"); rect(134, 107, 8, 2, "#b08a58"); rect(134, 113, 10, 1, "#b08a58");
+        // 草药木桶（放在坩埚右侧，避让开火口）
+        rect(238, 194, 26, 30, C.wood1); rect(238, 194, 26, 3, C.plank); rect(236, 202, 30, 2, C.wood2); rect(236, 214, 30, 2, C.wood2);
+        blob(249, 190, 12, 5, "#4d6b3a"); blob(244, 186, 6, 4, "#6f9a4a"); blob(255, 187, 6, 4, "#8fb45a");
+        wallLamp(300, 104, "#bfe8c8");
+        rug(150, 76, "#3d4f45", "#4d6b5a");
+        break;
+      }
+      case "bakery": {
+        // 面粉罐壁架 + 擀面杖 + 挂布
+        rect(238, 74, 58, 4, C.wood2);
+        for (let i = 0; i < 4; i++) { rect(242 + i * 14, 62, 10, 12, "#e0d6b8"); rect(243 + i * 14, 60, 8, 2, "#f4ecd7"); rect(244 + i * 14, 66, 6, 3, "#c9bfa0"); }
+        rect(232, 96, 3, 26, C.wood2); rect(258, 96, 3, 26, C.wood2); rect(230, 94, 34, 3, C.wood1);
+        rect(244, 128, 2, 9, "#d9a441"); rect(242, 137, 7, 7, "#c98f33");
+        // 挂在墙钩上的擀面杖
+        rect(212, 106, 2, 10, C.woodDark);
+        rect(200, 118, 30, 4, "#e0cfa8"); rect(196, 117, 5, 6, C.wood2); rect(231, 117, 5, 6, C.wood2);
+        wallLamp(300, 100, "#ffd98a");
+        rug(178, 104, "#6e4a30", "#8a6040");
+        break;
+      }
+      case "farm": {
+        // 墙上镰刀 + 干草堆 + 木桶
+        rect(252, 52, 46, 4, C.wood2);
+        rect(258, 58, 3, 22, C.wood1);
+        ctx.save(); ctx.strokeStyle = C.iron1; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(266, 80, 14, -1.2, 0.9); ctx.stroke();
+        ctx.restore();
+        for (let i = 0; i < 3; i++) rect(300, 58 + i * 9, 3, 6, C.iron2);
+        rect(178, 196, 30, 16, C.thatch1); rect(180, 190, 26, 7, C.thatch0); rect(196, 198, 3, 14, C.thatch2);
+        rect(240, 192, 14, 30, C.wood1); rect(240, 192, 14, 3, C.plank); rect(238, 200, 18, 2, C.wood2); rect(238, 210, 18, 2, C.wood2);
+        wallLamp(300, 104, "#ffdb8a");
+        break;
+      }
+      case "guild": {
+        // 交叉双剑 + 长凳 + 木箱
+        rect(238, 52, 3, 40, C.iron1); rect(270, 52, 3, 40, C.iron1);
+        rect(250, 84, 14, 4, C.brass1);
+        rect(240, 92, 14, 4, C.woodDark); rect(260, 92, 14, 4, C.woodDark);
+        rect(180, 206, 58, 5, C.wood1); rect(184, 211, 4, 14, C.wood2); rect(230, 211, 4, 14, C.wood2);
+        rect(226, 186, 24, 20, C.plank); box(226, 186, 24, 20, C.wood2);
+        wallLamp(244, 100, "#ffd08a");
+        rug(170, 72, "#5e3a2a", "#7a4a34");
+        break;
+      }
+      case "library": {
+        // 立式书柜 + 墙面星图 + 烛台
+        rect(262, 74, 4, 150, C.wood2); rect(326, 74, 4, 150, C.wood2);
+        rect(266, 74, 60, 4, C.wood2); rect(266, 106, 60, 3, C.wood2); rect(266, 138, 60, 3, C.wood2);
+        for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) {
+          const bh = 14 - (i % 3) * 3;
+          rect(270 + i * 11, 100 + r * 32 - bh, 7, bh, ["#c8453a", "#6fa8dc", "#79c66b", "#d9a441", "#b99ade"][(i + r) % 5]);
+        }
+        rect(266, 146, 60, 3, C.wood2);
+        rect(236, 70, 3, 8, C.woodDark); rect(233, 64, 9, 6, "#f0e6c0");
+        rect(250, 70, 3, 8, C.woodDark); rect(247, 64, 9, 6, "#f0e6c0");
+        wallLamp(300, 160, "#ffd98a");
+        rug(158, 112, "#5a2e26", "#7a3e32");
+        break;
+      }
+      case "training": {
+        // 木人靶 + 沙地脚印 + 负重石
+        rect(168, 96, 42, 4, C.wood2); rect(172, 100, 3, 18, C.wood1); rect(196, 100, 3, 18, C.wood1);
+        rect(174, 118, 26, 20, "#c9a36e"); rect(180, 122, 14, 4, C.red);
+        rect(178, 138, 18, 4, C.wood2); rect(184, 142, 5, 20, C.wood2);
+        rect(226, 192, 16, 14, C.rock1); rect(222, 204, 24, 4, C.rock2);
+        for (let i = 0; i < 8; i++) rect(150 + i * 12, 218 - (i % 3), 6, 2, "rgba(90,68,41,0.35)");
+        rect(112, 60, 26, 34, "#8f2c28"); rect(116, 66, 18, 2, "#f0c75a"); rect(116, 80, 18, 2, "#f0c75a");
+        wallLamp(300, 150, "#ffb36a");
+        break;
+      }
+      case "spring": {
+        // 吊纸灯 + 温泉石组 + 木桶
+        for (let i = 0; i < 3; i++) {
+          const lx = 170 + i * 56, sway = Math.round(Math.sin(t + i) * 1);
+          rect(lx, 0, 1, 26 + i * 4, "#3a2a1e");
+          rect(lx - 7, 26 + i * 4, 15, 12, "#efe3c8"); rect(lx - 5, 29 + i * 4, 11, 6, "#ffd98a");
+          lightPool(lx, 34 + i * 4, 36, "#ffd98a", 0.08);
+        }
+        for (let i = 0; i < 4; i++) blob(226 + i * 15, 216, 9, 6, i % 2 ? C.rock1 : C.rock2);
+        rect(232, 196, 12, 4, C.rock0); rect(250, 190, 10, 4, C.rock0);
+        rect(300, 202, 18, 6, C.wood1); rect(300, 202, 18, 2, C.plank); rect(304, 208, 3, 10, C.wood2); rect(312, 208, 3, 10, C.wood2);
+        break;
+      }
+      case "studio": {
+        // 海报墙 + 卡带架 + 盆栽 + 地毯
+        rect(232, 34, 26, 34, "#3a3d4e"); rect(236, 38, 18, 16, "#d9a441"); rect(236, 56, 18, 3, "#8fd0ec");
+        rect(262, 40, 18, 26, "#2a2c3a"); rect(265, 43, 12, 12, "#79b9d1"); rect(265, 57, 12, 2, "#cfe8ff");
+        rect(270, 96, 28, 4, "#5e3c22");
+        for (let i = 0; i < 2; i++) rect(274 + i * 11, 88, 7, 8, ["#c8453a", "#6fa8dc"][i]);
+        rect(268, 178, 8, 26, "#8a5a36"); rect(266, 204, 12, 20, "#7a3a2a");
+        blob(272, 172, 10, 8, C.grass2); blob(266, 168, 6, 5, C.grass1); blob(278, 168, 6, 5, C.grass0);
+        wallLamp(300, 118, "#a8e0ff");
+        rug(176, 104, "#3a4052", "#4a5268");
+        break;
+      }
+      case "golden": {
+        // 金柱 + 肖像画 + 金币袋
+        rect(190, 34, 10, 190, C.brass2); rect(192, 34, 6, 190, C.brass1);
+        rect(190, 34, 10, 6, C.brass0); rect(190, 218, 10, 6, C.brass0);
+        rect(230, 52, 54, 62, C.brass1); rect(234, 56, 46, 54, "#3a2f24");
+        rect(246, 66, 22, 30, "#8f7a4a"); rect(252, 74, 10, 12, "#c9a36e"); rect(236, 100, 42, 6, C.brass0);
+        for (let i = 0; i < 3; i++) { rect(196 + i * 12, 200, 10, 8, C.brass0); rect(198 + i * 12, 194, 6, 6, C.cloth); }
+        wallLamp(300, 130, "#ffe9a8");
+        rug(206, 120, "#7a2a26", "#8f2c28");
+        break;
+      }
+      case "startower": {
+        // 星座挂图 + 星尘书架 + 浮空烛
+        rect(258, 46, 64, 62, "#1c2238"); box(258, 46, 64, 62, "#3a4370");
+        for (let i = 0; i < 10; i++) {
+          const sx = 266 + (i * 37) % 48, sy = 54 + (i * 23) % 46;
+          rect(sx, sy, i % 4 ? 1 : 2, 1, i % 3 ? "#dfe8ff" : "#ffd98a");
+        }
+        ctx.save(); ctx.strokeStyle = "rgba(160,190,255,0.35)"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(270, 70); ctx.lineTo(286, 60); ctx.lineTo(300, 78); ctx.lineTo(314, 66); ctx.stroke();
+        ctx.restore();
+        rect(332, 150, 46, 4, "#4a4458");
+        for (let i = 0; i < 4; i++) rect(336 + i * 10, 136, 7, 14, ["#4a4458", "#5a5468", "#3a3450", "#46405e"][i]);
+        const fy = 120 + Math.round(Math.sin(t * 1.6) * 3);
+        rect(304, fy, 4, 8, "#ffe9a8"); lightPool(306, fy + 4, 30, "#ffd98a", 0.10);
+        break;
+      }
+      case "warehouse": {
+        // 绳圈 + 麻袋 + 油灯
+        ctx.save(); ctx.strokeStyle = "#a07a4a"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(246, 92, 12, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(246, 92, 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        rect(232, 176, 24, 34, C.cloth); rect(232, 176, 24, 3, C.clothShade); rect(238, 170, 12, 7, C.clothShade);
+        rect(232, 194, 24, 2, C.clothShade);
+        rect(260, 190, 22, 22, C.cloth); rect(260, 190, 22, 3, C.clothShade); rect(266, 184, 10, 7, C.clothShade);
+        rect(260, 202, 22, 2, C.clothShade);
+        rect(300, 196, 16, 12, "#5e3c22"); rect(300, 196, 16, 2, C.plank);
+        rect(244, 140, 2, 8, "#40291a"); rect(240, 148, 10, 8, "#d9cfae");
+        lightPool(245, 152, 34, "#ffd98a", 0.08);
+        break;
+      }
+      default: break;
+    }
+  }
+
   function drawStreetDepth(cam) {
-    // 街面纵深：后方偏冷、前方偏暖，叠一层很淡的透视渐变，人物走前后时更有“这是一条有厚度的街”的感觉
-    const g = ctx.createLinearGradient(0, 196, 0, 246);
-    g.addColorStop(0, "rgba(26,18,44,0.20)");
-    g.addColorStop(0.55, "rgba(26,18,44,0.05)");
-    g.addColorStop(1, "rgba(255,226,160,0.06)");
-    ctx.fillStyle = g;
-    ctx.fillRect(cam, 196, BW, 54);
-    ctx.fillStyle = "rgba(255,240,205,0.10)";
-    ctx.fillRect(cam, 240, BW, 1);
+    // 前沿人行道：路缘 + 花坛，最前一排的行人脚部会被半遮（HD-2D 式前后遮挡）
+    rect(cam, 250, BW, 2, C.stoneDark);
+    rect(cam, 252, BW, 1, shade(C.stone1, 0.9));
+    for (let px = Math.floor(cam / 170) * 170 + 60; px < cam + BW; px += 170) {
+      rect(px, 253, 30, 14, C.stone1);
+      rect(px, 253, 30, 2, shade(C.stone1, 1.18));
+      rect(px, 265, 30, 2, C.stoneDark);
+      rect(px + 3, 256, 24, 3, C.dirtDark);
+      blob(px + 15, 251, 13, 5, C.grass2);
+      blob(px + 8, 249, 5, 3, "#f2a0b8");
+      blob(px + 15, 248, 5, 3, "#f3e27a");
+      blob(px + 22, 249, 5, 3, "#e88ab0");
+      blob(px + 15, 246, 4, 2, C.grass0);
+    }
+  }
+  // 节日装饰：固定节拍触发的街头灯笼 / 彩旗 / 摊位（纯表现，不参与碰撞）
+  function drawBunting(x1, y1, x2, y2) {
+    const n = 9;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const x = Math.round(x1 + (x2 - x1) * t);
+      const y = Math.round(y1 + (y2 - y1) * t + Math.sin(t * Math.PI) * 4);
+      rect(x, y, 1, 1, "#b8945a");
+      if (i < n) {
+        const col = i % 3 === 0 ? "#c8453a" : i % 3 === 1 ? "#ffd75a" : "#5a9ac8";
+        rect(x, y + 1, 4, 3, col);
+      }
+    }
+  }
+  function drawStall(x, ground, color) {
+    rect(x - 14, ground - 4, 28, 4, C.wood2);
+    rect(x - 12, ground - 16, 24, 12, "rgba(30,20,14,0.28)");
+    rect(x - 13, ground - 18, 26, 3, color);
+    rect(x - 13, ground - 18, 26, 1, "rgba(255,255,255,0.22)");
+    for (let i = 0; i < 5; i++) rect(x - 13 + i * 5, ground - 18, 2, 3, "#f0e2c0");
+    rect(x - 11, ground - 6, 6, 4, C.wood1);
+    rect(x, ground - 7, 8, 5, C.plank);
+    rect(x - 2, ground - 11, 4, 4, "#ffd75a");
+  }
+  function drawFestivalDecor() {
+    const ev = game.town.event;
+    if (!ev) return;
+    const festive = ev.id === "lantern" || ev.id === "harvest" || ev.id === "market";
+    if (!festive) return;
+    const night = clamp((game.dayClock / 120 - 0.72) / 0.28, 0, 1);
+    // 灯笼：挂在沿街灯杆上，夜里光晕更亮；尺寸加大到 5×6，远看也能认出是红灯笼
+    for (const x of [150, 468, 640, 780, 982, 1458, 1970, 2160, 2540, 2920, 3110, 3478]) {
+      const sway = Math.round(Math.sin(game.time * 1.4 + x * 0.03));
+      rect(x + sway, 164, 1, 8, "#6a4a2a");
+      rect(x - 2 + sway, 172, 5, 6, "#c8453a");
+      rect(x - 2 + sway, 172, 5, 1, "#ffd75a");
+      rect(x - 2 + sway, 177, 5, 1, "#ffd75a");
+      rect(x - 1 + sway, 178, 3, 1, "#c8453a");
+      rect(x + sway, 179, 1, 3, "#ffd75a");
+      lightPool(x + sway, 175, 12 + night * 12, "#ffb15a", 0.09 + night * 0.18);
+    }
+    if (ev.id === "market" || ev.id === "harvest") {
+      for (const x of [180, 400, 620, 840, 1060, 1280, 1500, 1720, 1940, 2160, 2380, 2600, 2820, 3040, 3260]) {
+        drawStall(x, 198, ev.id === "harvest" ? "#d8a24a" : "#a8453a");
+        drawBunting(x + 14, 164, x + 180, 168);
+      }
+    }
+  }
+  // 右下时计：市日 + 一天中的时段进度（16 点环形刻度），不挡中央提示与底部键位条
+  function drawTownClock() {
+    if (game.mode !== "town") return;
+    const p = clamp((game.dayClock || 0) / 120, 0, 1);
+    const fest = !!TOWN_EVENTS.find(item => item.id === game.town.event?.id)?.festival;
+    const x = 398, y = 220, w = 76, h = 30;
+    plate(x, y, w, h);
+    if (fest) box(x + 1, y + 1, w - 2, h - 2, C.brass0);
+    const cx = x + 12, cy = y + 15, r = 10;
+    for (let i = 0; i < 16; i++) {
+      const a = -Math.PI / 2 + (i / 16) * Math.PI * 2;
+      const dx = Math.round(Math.cos(a) * r), dy = Math.round(Math.sin(a) * r);
+      rect(cx + dx - 1, cy + dy - 1, 2, 2, i / 16 <= p ? (fest ? "#ffe3a0" : "#ffd75a") : "#3a2c20");
+    }
+    if (p >= 0.7 || p < 0.06) { rect(cx - 2, cy - 2, 5, 4, "#dfe8ff"); rect(cx + 1, cy - 1, 2, 2, "#2a2440"); }
+    else { rect(cx - 2, cy - 2, 5, 4, "#ffd75a"); rect(cx - 1, cy - 1, 2, 2, "#fff6d0"); }
+    const label = p < 0.06 ? "黎明" : p < 0.5 ? "白昼" : p < 0.7 ? "黄昏" : "夜晚";
+    text("市日", x + w - 5, y + 3, fest ? "#ffe3a0" : C.uiMuted, 12, "right");
+    text(label, x + w - 5, y + 15, C.uiText, 12, "right");
   }
   function drawTown() {
     const cam = Math.round((game.mode === "title" ? 620 + Math.sin(game.time * 0.08) * 120 : game.cameraX) / PX);
-    ctx.drawImage(skyLayer(), 0, 0);
-    {
-      const drift = game.time * 2;
-      const cloudX = (base, rate) => Math.round(((base - cam * 0.08 - drift * rate) % 700 + 700) % 700 - 80);
-      drawCloud(cloudX(40, 1), 28, 1.2);
-      drawCloud(cloudX(360, 0.6), 62, 0.9);
-      drawCloud(cloudX(600, 0.8), 40, 1.4);
-    }
-    tile(mountainLayer(), cam * 0.08);
+    const phase = clamp((game.dayClock || 0) / 120, 0, 1);
+    drawSky(phase);
+    celestial(phase);
+    drawCloudBands(cam, phase);
+    tile(mountainSheet("far"), cam * 0.04);
+    tile(mountainSheet("mid"), cam * 0.07);
+    mountainHaze(phase);
+    tile(mountainSheet("near"), cam * 0.10);
     tile(forestLayer(), cam * 0.2);
+    // 夜间压色：让山林一起沉进冷蓝，不再保持白天的灰绿
+    const nw = nightWeight(phase);
+    if (nw > 0) {
+      const ng = ctx.createLinearGradient(0, 50, 0, 236);
+      ng.addColorStop(0, "rgba(14,22,48,0)");
+      ng.addColorStop(0.4, `rgba(14,22,48,${0.3 * nw})`);
+      ng.addColorStop(1, `rgba(14,22,48,${0.2 * nw})`);
+      ctx.fillStyle = ng;
+      ctx.fillRect(0, 50, BW, 186);
+    }
     ctx.save();
     ctx.translate(-cam, 0);
     ctx.drawImage(townLayer(), 0, 0);
     drawTownSites();
-    drawStreetDepth(cam);
+    drawFestivalDecor();   // 节日装饰：灯笼 / 彩旗 / 摊位，画在建筑之后、行人之前
+    drawHunterDecor(cam, phase);   // 猎人公会：任务板 / 兽骨图腾 / 旗帜 / 火盆
     // 2.5D 纵深：街上所有会动的人按 z 从远到近排序绘制，前后站位不会穿模
     const actors = [];
     for (const customer of game.customers) actors.push({ z: customer.z || 0, draw: () => drawCustomer(customer) });
@@ -9646,11 +11855,12 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       const npcX = partnered ? game.town.social.partnerX : npc.x;
       const label = partnered ? `${npc.name} ♥♥ 伴侣` : `${npc.name} ♥${game.relations[npc.id]?.affinity || 0}`;
       const npcZ = npc.z !== undefined ? npc.z : ((npc.x % 5) - 2) * 9;
-      actors.push({ z: npcZ, draw: () => drawAdventurer({ cls: npc.cls, x: npcX, z: npcZ, dir: partnered ? (game.player.x >= npcX ? 1 : -1) : npc.id === "mina" ? -1 : 1, walk: partnered ? game.time * 4 : 0 }, label) });
+      actors.push({ z: npcZ, draw: () => drawAdventurer({ cls: npc.cls, npcId: npc.id, x: npcX, z: npcZ, dir: partnered ? (game.player.x >= npcX ? 1 : -1) : npc.id === "mina" ? -1 : 1, walk: partnered ? game.time * 4 : 0 }, label) });
     }
     if (game.mode !== "title") actors.push({ z: game.player.z || 0, draw: () => drawPlayer(game.player) });
     actors.sort((a, b) => a.z - b.z);
     for (const actor of actors) actor.draw();
+    drawStreetDepth(cam);   // 前沿路缘与花坛：半遮最前一排的行人（HD-2D 前后遮挡）
     if (game.wedding) drawWeddingAltar();
     if (vfxReady()) window.PixelVfx.draw(ctx, cam);
     drawWorldParticles();
@@ -9658,15 +11868,165 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     drawTownEffects(cam);
     if (game.wedding) drawWeddingBanner();
   }
+  // ---------- 猎人公会：城镇装饰 ----------
+  function drawBanner(x, y, w, h, cloth, dark, trim) {
+    const sway = Math.round(Math.sin(game.time * 1.6 + x) * 1);
+    rect(x - 3, y, w + 6, 2, C.wood2);            // 横杆
+    rect(x - 2, y - 1, 2, 4, C.brass1);
+    rect(x + w, y - 1, 2, 4, C.brass1);
+    for (let i = 0; i < h; i += 4) {
+      const ox = Math.round(Math.sin(game.time * 1.8 + i * 0.22) * 0.8) + Math.round(sway * (i / h));
+      rect(x + ox, y + 2 + i, w, 4, i % 8 < 4 ? cloth : dark);
+    }
+    rect(x + 2, y + 4, 1, h - 8, trim);
+    rect(x + w - 3, y + 4, 1, h - 8, trim);
+    // 兽骨头骨徽记
+    rect(x + 4, y + 10, 5, 5, C.bone1);
+    rect(x + 5, y + 11, 1, 1, C.cave0); rect(x + 7, y + 11, 1, 1, C.cave0);
+    rect(x + 5, y + 13, 3, 1, C.bone2);
+    // 燕尾与骨珠
+    rect(x + sway, y + h, 3, 2, cloth); rect(x + w - 3 + sway, y + h, 3, 2, cloth);
+    rect(x + 3 + sway, y + h + 2, 2, 2, C.bone1);
+    rect(x + w - 4 + sway, y + h + 2, 2, 2, C.bone1);
+  }
+  function drawHunterDecor(cam, phase) {
+    // 三面公会旗：挂在建筑右侧的空白端墙上，避开树冠与门窗
+    drawBanner(184, 150, 13, 40, "#4f6038", "#354426", "#d9a441");
+    drawBanner(424, 146, 13, 42, "#8a3f28", "#5e2a1c", "#e0b060");
+    drawBanner(606, 152, 13, 38, "#3f4c50", "#2a3336", "#b9a06a");
+
+    // 地下城拱门上的巨型兽骨双角：镇口最像“怪物猎人”的地标
+    for (const side of [-1, 1]) {
+      const hx = side < 0 ? 806 : 968;
+      for (let i = 0; i < 16; i++) {
+        const t = i / 15;
+        const x = hx + side * Math.round(Math.sin(t * 1.5) * 11) + (side < 0 ? -3 : 0);
+        const y = 124 - Math.round(i * 2.6);
+        rect(x, y, 3, 3, i % 3 === 0 ? C.bone0 : C.bone1);
+        if (i % 3 === 0) rect(x + 1, y + 1, 1, 1, C.bone2);
+      }
+      // 角根皮革绑带
+      rect(hx - (side < 0 ? 4 : 0), 118, 7, 3, C.leather1);
+      rect(hx - (side < 0 ? 4 : 0), 121, 7, 1, C.leather2);
+      rect(hx - (side < 0 ? 3 : 0), 119, 1, 1, C.brass1);
+    }
+    // 门楣上的兽骨护符
+    rect(884, 120, 6, 6, C.bone1);
+    rect(885, 122, 1, 2, C.cave0); rect(888, 122, 1, 2, C.cave0);
+    rect(883, 118, 2, 3, C.bone0); rect(889, 118, 2, 3, C.bone0);
+    rect(884, 126, 6, 1, C.leather1);
+
+    // 公会任务板：两块兽骨钉 + 红蜡印的委托单
+    const bx = 705, gy = TOWN_GROUND;
+    rect(bx + 2, gy - 2, 4, 3, C.woodDark);
+    rect(bx + 34, gy - 2, 4, 3, C.woodDark);
+    rect(bx - 2, gy - 32, 42, 32, C.wood2);
+    rect(bx, gy - 30, 38, 28, "#6a4a2c");
+    rect(bx, gy - 30, 38, 2, C.wood0);
+    for (let i = 0; i < 5; i++) rect(bx + 4 + i * 7, gy - 27, 1, 23, "rgba(40,26,14,.35)");
+    rect(bx + 5, gy - 26, 12, 10, "#cdbb92");
+    rect(bx + 20, gy - 25, 13, 12, "#d8c8a0");
+    rect(bx + 6, gy - 24, 10, 1, "#8a7a5a");
+    rect(bx + 6, gy - 21, 8, 1, "#8a7a5a");
+    rect(bx + 21, gy - 22, 11, 1, "#8a7a5a");
+    rect(bx + 21, gy - 19, 9, 1, "#8a7a5a");
+    rect(bx + 14, gy - 23, 2, 2, "#a03a32");
+    rect(bx + 28, gy - 24, 2, 2, "#a03a32");
+    // 顶部的兽骨头骨与獠牙
+    rect(bx + 16, gy - 35, 6, 4, C.bone1);
+    rect(bx + 17, gy - 34, 1, 1, C.cave0); rect(bx + 20, gy - 34, 1, 1, C.cave0);
+    rect(bx + 15, gy - 38, 2, 4, C.bone0); rect(bx + 21, gy - 38, 2, 4, C.bone0);
+
+    // 兽骨图腾：叠骨 + 双角 + 羽饰，路口的地标
+    const tx = 1012;
+    rect(tx + 3, gy - 2, 4, 3, C.woodDark);
+    rect(tx, gy - 32, 10, 32, C.bone2);
+    rect(tx + 1, gy - 32, 8, 3, C.bone1);
+    rect(tx - 4, gy - 28, 18, 5, C.bone1);
+    rect(tx + 2, gy - 27, 2, 2, C.cave0); rect(tx + 8, gy - 27, 2, 2, C.cave0);
+    rect(tx + 4, gy - 30, 4, 2, C.bone0);
+    rect(tx - 1, gy - 23, 12, 2, C.bone0);
+    rect(tx - 5, gy - 40, 2, 9, C.bone1); rect(tx + 10, gy - 42, 2, 11, C.bone1);
+    rect(tx - 6, gy - 41, 4, 2, C.bone0); rect(tx + 9, gy - 43, 4, 2, C.bone0);
+    rect(tx - 9, gy - 36, 2, 7, "#a8552f");
+    rect(tx + 13, gy - 38, 2, 8, "#5b6b45");
+    rect(tx - 9, gy - 37, 2, 2, C.brass1); rect(tx + 13, gy - 39, 2, 2, C.brass1);
+
+    // 街边火盆：暖光锚点
+    const fx = 668;
+    rect(fx - 5, gy - 6, 14, 5, C.stone2);
+    rect(fx - 3, gy - 9, 10, 3, C.stone1);
+    rect(fx - 1, gy - 10, 6, 2, "#1a130e");
+    const flick = Math.sin(game.time * 9) > 0 ? 1 : 0;
+    rect(fx + 1, gy - 14 - flick, 3, 4 + flick, C.ember1);
+    rect(fx + 2, gy - 17 - flick, 1, 4, C.ember2);
+    lightPool(fx + 2, gy - 12, 24, "#ff9a4a", 0.13);
+  }
+  // 镜头前缘的暗色草丛：屏幕空间，微微飘动
+  function drawForegroundFoliage(cam) {
+    const t = game.time;
+    ctx.save();
+    for (const side of [0, 1]) {
+      const base = side ? BW - 2 : 2;
+      const dir = side ? -1 : 1;
+      for (let i = 0; i < 12; i++) {
+        const x = base + dir * (i * 5 + (i % 3) * 2);
+        const h = 14 + ((i * 17) % 18);
+        const sway = Math.round(Math.sin(t * 1.3 + i * 0.7) * 1.5);
+        const y = BH - 12 - h;
+        rect(x + sway, y, 2, h, i % 3 ? "#1d2a1e" : "#243424");
+        if (i % 4 === 0) rect(x + sway - 1, y + 2, 4, 2, "#2c3d28");
+      }
+      // 两片大蕨叶，压住画面角
+      for (let k = 0; k < 5; k++) {
+        const x = base + dir * (k * 3);
+        const y = BH - 18 - k * 3;
+        rect(x, y, 7 + k * 2, 2, k % 2 ? "#1a2519" : "#22301f");
+      }
+    }
+    ctx.restore();
+  }
+  // 远处掠过的飞龙剪影：每隔半分钟一次，先看见影子再听见风
+  function drawWyvernSky(cam) {
+    const cycle = 34;
+    const t = game.time % cycle;
+    if (t > 15) return;
+    const p = t / 15;
+    const dir = 1;
+    const x = Math.round(-34 + p * 548);
+    const y = Math.round(48 + Math.sin(p * 3.1) * 7);
+    const flap = Math.sin(game.time * 7) > 0 ? 0 : 4;
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    const ink = "#151a18";
+    rect(x, y, 10, 3, ink);
+    rect(x + 8, y - 1, 6, 3, ink);          // 头颈
+    rect(x + 13, y - 2, 2, 2, ink);         // 角
+    rect(x + 14, y + 1, 3, 1, ink);         // 吻
+    rect(x - 6, y - 1, 7, 1, ink);          // 尾
+    rect(x - 9, y, 3, 1, ink);
+    // 双翼：向上拍时展开成斜线，向下拍时压低
+    for (const wy of [-1, 1]) {
+      const lift = wy < 0 ? -flap : flap;
+      for (let i = 0; i < 9; i++) {
+        const wx = x + 4 + i * 2 * (wy < 0 ? -1 : 1);
+        const yy = y + 1 + Math.round(i * (wy < 0 ? -0.55 : 0.55)) + lift;
+        rect(wx, yy, 2, 1, ink);
+      }
+    }
+    ctx.restore();
+  }
   function drawTownEffects(cam) {
     drawSmoke(170 - cam, 96, 0.5);
     drawSmoke(605 - cam, 92, 0.6);
+    drawForegroundFoliage(cam);
+    drawWyvernSky(cam);
     for (let i = 0; i < 3; i++) drawSpark(536 - cam, 222, i);
     const phase = game.dayClock / 120;
     const night = phase > 0.72 ? (phase - 0.72) / 0.28 : 0;
     const dusk = phase > 0.55 ? Math.min(1, (phase - 0.55) / 0.17) * 0.5 : 0;
-    if (dusk > 0) { ctx.fillStyle = `rgba(120,70,40,${dusk * 0.22})`; ctx.fillRect(0, 0, BW, BH); }
-    if (night > 0) { ctx.fillStyle = `rgba(30,28,80,${night * 0.42})`; ctx.fillRect(0, 0, BW, BH); }
+    if (dusk > 0) { ctx.fillStyle = `rgba(120,70,40,${dusk * 0.12})`; ctx.fillRect(0, 0, BW, BH); }
+    if (night > 0) { ctx.fillStyle = `rgba(30,28,80,${night * 0.24})`; ctx.fillRect(0, 0, BW, BH); }
     // 白天阳光斜射，缓慢移动的光柱
     if (phase < 0.55) {
       const strength = 1 - phase / 0.55;
@@ -9674,7 +12034,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       ctx.globalCompositeOperation = "lighter";
       for (let i = 0; i < 3; i++) {
         const bx = 40 + i * 172 - ((cam * 0.06 + game.time * 5) % 172);
-        ctx.fillStyle = `rgba(255,236,180,${0.05 * strength})`;
+        ctx.fillStyle = `rgba(255,214,150,${0.05 * strength})`;
         ctx.beginPath();
         ctx.moveTo(bx, 0);
         ctx.lineTo(bx + 42, 0);
@@ -9736,20 +12096,41 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
   function paintPlatform(platform) {
     const x = snap(platform.x), y = snap(platform.y), w = snap(platform.w), h = snap(platform.h);
+    const band = DEPTH_VIS;   // 纵深带半高（缓冲像素），与 depthOffset 完全一致
     if (platform.y >= ROOM_GROUND - 10) {
-      rect(x, y, w, ROOM_BH - y, C.cave3);
+      // 底层地面 = 三条走道的纵深带：后 / 中 / 前三层明暗递进，像立体沙盘里层层退后的桥面
+      const lane1 = y - Math.round(band / 3), lane2 = y + Math.round(band / 3);
+      rect(x, y - band, w, lane1 - (y - band), shade(C.cave3, 0.72));
+      rect(x, lane1, w, lane2 - lane1, shade(C.cave3, 0.88));
+      rect(x, lane2, w, (y + band) - lane2, C.cave3);
+      rect(x, y - band, w, 1, C.stone1);
       rect(x, y, w, 2, C.stone1); rect(x, y + 2, w, 1, C.cave4);
       dither(x, y + 3, w, 6, C.cave4);
       for (let xx = x; xx < x + w; xx += 37) rect(xx + Math.round(seeded(xx) * 20), y + 8 + Math.round(seeded(xx + 3) * 20), 5, 1, C.cave2);
       for (let xx = x; xx < x + w; xx += 53) if (seeded(xx + 9) > 0.45) rect(xx, y, 6 + Math.round(seeded(xx) * 8), 1, C.moss);
+      const lipY = y + band;
+      rect(x, lipY, w, Math.max(2, ROOM_BH - lipY), C.cave1);
+      rect(x, lipY, w, 2, C.stoneDark);
+      dither(x, lipY + 2, w, Math.max(0, ROOM_BH - lipY - 2), C.cave0, 1);
       return;
     }
-    rect(x, y + 2, w, h - 4, C.stone1);
-    rect(x, y, w, 2, C.stone0); rect(x, y + 2, w, 1, C.moss);
-    rect(x, y + h - 2, w, 2, C.stoneDark);
-    for (let xx = x + 10; xx < x + w - 6; xx += 23) rect(xx, y + 4, 1, h - 7, C.stone2);
-    rect(x - 2, y + h, 4, 2, C.stoneDark); rect(x + w - 2, y + h, 4, 2, C.stoneDark);
-    for (let xx = x + 6; xx < x + w - 6; xx += 41) if (seeded(xx + 5) > 0.55) rect(xx, y, 5, 1, C.moss);
+    if (platform.step) {
+      // 楼梯台阶：保持薄台阶画法，逐级上升
+      rect(x, y + 2, w, h - 4, C.stone1);
+      rect(x, y, w, 2, C.stone0); rect(x, y + 2, w, 1, C.moss);
+      rect(x, y + h - 2, w, 2, C.stoneDark);
+      return;
+    }
+    // 高处平台 = 一块台地：顶面纵深带（可站立范围）+ 前立面，前后走位都贴合台面
+    rect(x, y - band, w, band, shade(C.stone1, 1.12));
+    rect(x, y - band, w, 1, C.stone0);
+    rect(x, y, w, band, C.stone1);
+    rect(x, y, w, 1, C.moss);
+    rect(x, y + band, w, band + 2, C.stone1);
+    rect(x, y + band, w, 1, C.stoneDark);
+    rect(x - 2, y + band * 2 + 2, 4, 2, C.stoneDark); rect(x + w - 2, y + band * 2 + 2, 4, 2, C.stoneDark);
+    for (let xx = x + 10; xx < x + w - 6; xx += 23) rect(xx, y + band + 2, 1, band, C.stone2);
+    for (let xx = x + 6; xx < x + w - 6; xx += 41) if (seeded(xx + 5) > 0.55) rect(xx, y - band + 2, 5, 1, C.moss);
   }
   function roomLayer(index) {
     const roomRef = game.dungeon?.rooms[index];
@@ -9778,6 +12159,23 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       for (let x = 60; x < width; x += 140) {
         const h = 60 + Math.round(seeded(x + 2) * 90);
         for (let i = 0; i < h; i += 2) rect(x + Math.round(Math.sin(i * 0.25 + x) * 2), 40 + i, 1 + (i % 6 === 0 ? 1 : 0), 2, i % 8 < 4 ? C.root0 : C.root1);
+      }
+      // 空气透视：越高的墙面越远越冷，接近地面渐亮（HD-2D 式纵深雾）
+      const haze = ctx.createLinearGradient(0, 40, 0, DUNGEON_GROUND - 20);
+      haze.addColorStop(0, "rgba(9,12,24,0.5)");
+      haze.addColorStop(0.6, "rgba(9,12,24,0.22)");
+      haze.addColorStop(1, "rgba(9,12,24,0)");
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, 40, width, DUNGEON_GROUND - 60);
+      // 远景拱门剪影：退进雾里的洞口，像多层街道向后延伸
+      for (const [ax, aw, ah] of [[285, 66, 88], [855, 52, 70], [1035, 60, 80], [1335, 46, 62]]) {
+        const ay = DUNGEON_GROUND - 120 - Math.round(ah * 0.35);
+        rect(ax, ay + 6, aw, ah, C.cave0);
+        rect(ax - 3, ay + ah + 2, aw + 6, 3, C.stoneDark);
+        rect(ax + 4, ay + 8, aw - 8, 2, shade(C.cave0, 1.8));
+        ctx.globalAlpha = 0.45;
+        rect(ax + 8, ay + ah - 12, aw - 16, 3, C.glow1);
+        ctx.globalAlpha = 1;
       }
       GLOWS[index] = [];
       paintRibs(180, DUNGEON_GROUND, false);
@@ -9825,6 +12223,23 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     rect(748, 180, 20, 16, C.stoneDark); rect(752, 184, 4, 4, C.cave0); rect(760, 184, 4, 4, C.cave0); rect(755, 190, 6, 2, C.cave0);
     rect(734, 200, 48, 2, C.iron2); rect(756, 198, 4, 6, C.iron1);
   }
+  // 标出玩家当前所在的纵深层：一条横贯地面的柔和亮线 + 脚下标记，
+  // 让 W / S 的前后走位立刻可读，纵深带不再只是装饰。
+  function drawPlayerLane() {
+    const p = game.player;
+    const y = DUNGEON_GROUND + depthOffset(p);   // 缓冲坐标：玩家当前层的地面线
+    const pulse = 0.5 + 0.5 * Math.sin(game.time * 4);
+    ctx.save();
+    ctx.globalAlpha = 0.10 + 0.08 * pulse;
+    rect(0, y - 2, ROOM_WIDTH / PX, 4, "#9fe8ff");
+    ctx.globalAlpha = 0.45 + 0.3 * pulse;
+    rect(0, y, ROOM_WIDTH / PX, 1, "#cdeeff");
+    const mx = snap(p.x) + 8;
+    ctx.globalAlpha = 0.85;
+    rect(mx - 5, y - 3, 10, 1, "#fff2ad");
+    rect(mx - 3, y - 4, 6, 1, "#fff2ad");
+    ctx.restore();
+  }
   function drawDungeon() {
     const cam = Math.round(game.cameraX / PX);
     const camY = Math.round((game.cameraY || 0) / PX);
@@ -9870,16 +12285,29 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     for (const drop of game.drops) if (drop.active) drawDrop(drop);
     for (const rock of game.rocks) if (rock.active && rock.delay <= 0) drawRock(rock);
     drawHazards();   // 场地效果（冰刺 / 落石 / 爆弹 / 光龙）画在角色下层
+    drawPlayerLane();   // 玩家当前纵深层的地面亮线，让前后走位可读
     // 按纵深排序绘制：站位靠后的先画，靠前的后画，前后遮挡才说得通
     const actors = [];
     for (const enemy of game.enemies) if (enemy.active) actors.push({ z: enemy.z || 0, draw: () => drawEnemy(enemy) });
     if (currentRoom()?.wild?.active) actors.push({ z: 0, draw: () => drawWildBeast(currentRoom().wild) });
-    actors.push({ z: game.player.z || 0, draw: () => drawPlayer(game.player) });
+    actors.push({ z: game.player.z || 0, draw: () => { drawGuardAura(game.player); drawPlayer(game.player); } });
+    // 制造厂装置：由 economy.js 提供世界层绘制，和角色一起按纵深排序，
+    // 这样玩家走到机器前面时会挡住机器，而不是被整张贴图盖住。
+    for (const actor of window.MDExt?.worldActors?.(ctx, game) || []) actors.push(actor);
     actors.sort((a, b) => a.z - b.z).forEach(actor => actor.draw());
     for (const shot of game.projectiles) drawProjectile(shot);
     for (const shot of game.enemyShots) drawEnemyShot(shot);
     drawFx();        // 程序化刀光 / 冲击环 / 爆闪
     drawWorldParticles();
+    // 前景栏沿：最前一排的角色下半身会被栏杆半遮（HD-2D 式前后遮挡）
+    const parapetTop = DUNGEON_GROUND + DEPTH_VIS - 4;
+    rect(cam, parapetTop, BW, 3, C.stone1);
+    rect(cam, parapetTop + 3, BW, 2, C.stoneDark);
+    for (let px = Math.floor(cam / 26) * 26 + 6; px < cam + BW; px += 26) {
+      rect(px, parapetTop + 3, 4, 13, C.stone1);
+      rect(px, parapetTop + 3, 1, 13, shade(C.stone1, 0.7));
+      rect(px + 4, parapetTop + 8, 22, 2, shade(C.stone1, 0.9));
+    }
     ctx.restore();
     if (vfxReady()) window.PixelVfx.draw(ctx, cam, camY);
     ctx.fillStyle = "rgba(6,8,14,0.16)";
@@ -9899,6 +12327,12 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     vignette.addColorStop(1, "rgba(3,4,10,0.5)");
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, BW, BH);
+    // 前景空气感：贴近镜头的下边缘轻微压暗，像微缩模型镜外的距离感
+    const fgFog = ctx.createLinearGradient(0, BH - 26, 0, BH);
+    fgFog.addColorStop(0, "rgba(8,8,18,0)");
+    fgFog.addColorStop(1, "rgba(8,8,18,0.42)");
+    ctx.fillStyle = fgFog;
+    ctx.fillRect(0, BH - 26, BW, 26);
     for (let i = 0; i < 12; i++) {
       const drift = (game.time * 0.06 + i * 0.083) % 1;
       const x = (i * 97 + Math.sin(game.time * 0.6 + i) * 8) % BW;
@@ -9917,11 +12351,16 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     p.armor = p.armor || 0;
     p.move = p.move || null;
     p.runTime = p.runTime || 0;
-    const bx = snap(p.x) - 3;
-    const by = snap(p.y) - 8 + depthOffset(p);
+    const isoMode = !!game.dungeon?.iso;
+    const isoS = isoMode ? isoProject(p.x + p.w / 2, p.z) : null;
+    const bx = isoMode ? snap(isoS.x) - 10 : snap(p.x) - 3;
+    const by = isoMode ? snap(isoS.y) - 28 : snap(p.y) - 8 + depthOffset(p);
     // 无敌帧不再整帧消失（0.65 秒里看不见自己很容易被连打），改成半透明闪烁
     const invulnBlink = p.invuln > 0 && p.dodgeTimer <= 0 && p.perfect <= 0 && Math.floor(p.invuln * 16) % 2;
-    if (p.onGround) rect(bx + 4, by + 29, 12, 1, "rgba(0,0,0,0.28)");
+    // 纵深落点阴影：随前后站位缩放明暗，跳起时留在地面，站位关系一眼可读
+    const psh = depthShadow(p, 13);
+    if (isoMode) blob(bx + 10, by + 28, 13, 2, "rgba(10,6,14,0.38)");
+    else blob(bx + 10, snap(groundYUnder(p)) + depthOffset(p), psh.w, 2, `rgba(10,6,14,${psh.a.toFixed(2)})`);
     const moving = p.onGround && Math.abs(p.vx) > 0 && !p.move && p.dodgeTimer <= 0;
     if (vfxReady()) {
       if (!p.onGround) vfxAirborne = true;
@@ -9936,7 +12375,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       }
     }
     // 残影（翻滚 / 突进时由引擎写入 p.ghosts）
-    if (p.ghosts.length) {
+    if (p.ghosts.length && !isoMode) {
       const ghostColor = game.hero.awaken ? "#ffd75a" : (cls.aura || cls.color);
       for (const g of p.ghosts) {
         ctx.globalAlpha = clamp(g.life, 0, 1) * 0.5;
@@ -9964,6 +12403,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     else if (moving) run = Math.floor(p.runTime) & 3;
     ctx.save();
     ctx.globalAlpha = invulnBlink ? 0.35 : 1;
+    // 空气透视：越靠后越暗（与怪物一致，城镇 / 地牢通用）
+    if (ctx.filter !== undefined) ctx.filter = `brightness(${(1 - clamp((DEPTH - (p.z || 0)) / (DEPTH * 2), 0, 1) * 0.18).toFixed(2)})`;
     ctx.translate(drawDir < 0 ? bx + 20 : bx, by + yShift);
     if (drawDir < 0) ctx.scale(-1, 1);
     // 逐帧动作模型（hero-anim.js）；未安装时回退程序化姿势绘制
@@ -9995,6 +12436,11 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     rect(bx + 5, by + 2 + squash, 3, 1, C.slimeHi);
     rect(bx + 4, by + 3 + squash, 1, 2, C.slimeHi);
     if ((Math.floor(game.time * 2 + e.phase) % 3) === 0) rect(bx + 13, by, 1, 2, C.slimeHi);
+    // 兽角：一只小怪也有“可剥取”的猎人感
+    rect(bx + 4, by - 1 + squash, 1, 3, C.bone1);
+    rect(bx + 13, by - 1 + squash, 1, 3, C.bone1);
+    rect(bx + 4, by - 1 + squash, 1, 1, C.bone0);
+    rect(bx + 13, by - 1 + squash, 1, 1, C.bone0);
     const dirX = e.dir > 0 ? 3 : 0;
     rect(bx + 5 + dirX, by + 7 + squash, 2, 3, "#1f2a1f");
     rect(bx + 11 + dirX, by + 7 + squash, 2, 3, "#1f2a1f");
@@ -10017,6 +12463,8 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     rect(hx, by + 2, 5, 5, C.wing0);
     rect(hx + (dir > 0 ? 5 : -2), by + 4, 2, 1, "#e8c07a");
     rect(hx + (dir > 0 ? 3 : 1), by + 3, 1, 1, "#ffd34a");
+    // 背脊骨刺
+    rect(hx + 1, by - 1, 1, 2, C.bone1); rect(hx + 3, by - 1, 1, 2, C.bone0);
     // 獠牙
     rect(hx + (dir > 0 ? 2 : 2), by + 6, 1, 1, "#ffffff");
     rect(hx + (dir > 0 ? 4 : 0), by + 6, 1, 1, "#ffffff");
@@ -10137,8 +12585,10 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
 
   function drawBoss(enemy) {
-    const bx = snap(enemy.x);
-    const by = snap(enemy.y) + depthOffset(enemy);
+    const isoMode = !!game.dungeon?.iso;
+    const isoS = isoMode ? isoProject(enemy.x + enemy.w / 2, enemy.z) : null;
+    const bx = isoMode ? snap(isoS.x) - 22 : snap(enemy.x);
+    const by = isoMode ? snap(isoS.y) - 47 : snap(enemy.y) + depthOffset(enemy);
     const w = 44;
     if (enemy.telegraph > 0) drawBossBrackets(bx, by, w, 47);
     ctx.save();
@@ -10177,10 +12627,23 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
   }
 
   function drawEnemy(enemy) {
-    const bx = snap(enemy.x);
-    const by = snap(enemy.y) + depthOffset(enemy);
+    // 受击方向偏移：命中瞬间把怪物朝击退方向推几像素，再快速回位
+    const hitPush = enemy.hitT > 0 ? Math.round((enemy.hitDir || 1) * Math.min(1, enemy.hitT / 0.16) * 5) : 0;
+    const isoMode = !!game.dungeon?.iso;
+    const isoS = isoMode ? isoProject(enemy.x + enemy.w / 2, enemy.z) : null;
+    const bx = isoMode ? snap(isoS.x) - Math.round(snap(enemy.w) / 2) + hitPush : snap(enemy.x) + hitPush;
+    const by = isoMode ? snap(isoS.y) - snap(enemy.h) - (enemy.isoHover || 0) : snap(enemy.y) + depthOffset(enemy);
+    // 纵深落点阴影：宽度和明暗随前后站位变化，飞行怪也投到地面，站位关系一眼可读
+    const esh = depthShadow(enemy, Math.max(7, Math.round(snap(enemy.w) * 0.55)));
+    if (isoMode) blob(bx + Math.round(snap(enemy.w) / 2), by + snap(enemy.h), esh.w, 2, `rgba(10,6,14,0.36)`);
+    else blob(bx + Math.round(snap(enemy.w) / 2), snap(groundYUnder(enemy)) + depthOffset(enemy), esh.w, 2, `rgba(10,6,14,${esh.a.toFixed(2)})`);
+    // 空气透视：越靠后越暗，前后站位多一层可读线索
+    const backness = isoMode ? clamp((enemy.z || 0) / ISO.D, 0, 1) : clamp((DEPTH - (enemy.z || 0)) / (DEPTH * 2), 0, 1);
     ctx.save();
+    if (ctx.filter !== undefined) ctx.filter = `brightness(${(1 - backness * 0.22).toFixed(2)})`;
     if (enemy.hurt > 0) ctx.globalAlpha = 0.55;
+    // 纵深外的敌人稍微压暗：一眼能看出「这只还打不到，先换层靠近」
+    else if (!isoMode && game.mode === "dungeon" && Math.abs((enemy.z || 0) - (game.player.z || 0)) > DEPTH_REACH) ctx.globalAlpha = 0.6;
     if (enemy.type === "slime") drawSlime(bx, by, enemy);
     else if (enemy.type === "bat") drawBat(bx, by, enemy);
     else if (enemy.type === "skeleton") drawSkeleton(bx, by, enemy);
@@ -10237,18 +12700,24 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const isCat = customer.id % 3 === 0;
     const bx = snap(customer.x);
     const by = snap(customer.y) + 1 + depthOffset(customer);
-    const frame = Math.floor(customer.walk) % 2;
-    const legs = isCat ? (frame ? VILLAGER_LEGS.catB : VILLAGER_LEGS.catA) : (frame ? VILLAGER_LEGS.humanB : VILLAGER_LEGS.humanA);
-    const sprite = VILLAGER_TOP[isCat ? "cat" : "human"].concat(legs);
     const shadow = depthShadow(customer, 10);
-    rect(bx + 2, by + 20, shadow.w, 1, `rgba(0,0,0,${shadow.a})`);
-    blit(sprite, bx, by, villagerPalette(customer, isCat), customer.dir < 0);
-    if (customer.kind === "adventurer") { rect(bx + 1, by - 1, 11, 2, C.iron1); rect(bx + 2, by - 3, 9, 2, C.iron1); rect(bx + 5, by - 6, 3, 3, C.red); }
-    else if (customer.kind === "noble") { rect(bx, by - 2, 13, 2, "#5b3d7a"); rect(bx + 4, by - 7, 5, 5, "#5b3d7a"); rect(bx + 8, by - 9, 2, 2, "#c8a2ff"); }
+    rect(Math.round(isCat ? bx + 2 : bx + 10 - shadow.w / 2), by + 20, shadow.w, 1, `rgba(0,0,0,${shadow.a})`);
+    if (isCat) {
+      const frame = Math.floor(customer.walk) % 2;
+      const sprite = VILLAGER_TOP.cat.concat(frame ? VILLAGER_LEGS.catB : VILLAGER_LEGS.catA);
+      blitVillager(sprite, bx, by, villagerPalette(customer, true), customer.dir < 0);
+      if (customer.kind === "adventurer") { rect(bx + 1, by - 1, 11, 2, C.iron1); rect(bx + 2, by - 3, 9, 2, C.iron1); rect(bx + 5, by - 6, 3, 3, C.red); }
+      else if (customer.kind === "noble") { rect(bx, by - 2, 13, 2, "#5b3d7a"); rect(bx + 4, by - 7, 5, 5, "#5b3d7a"); rect(bx + 8, by - 9, 2, 2, "#c8a2ff"); }
+    } else {
+      // 与主角同款猎人模型；走路时才播放跑步帧
+      const run = customer.state === "walking" ? Math.floor(customer.walk) & 3 : -1;
+      drawCitizen(citizenLook(customer.color, customer.hair, customer.kind), bx, by, customer.dir, run);
+    }
+    const lift = isCat ? 0 : 8;
     // 头顶金币标识：这位顾客是来花钱的（掌机买家头顶多一道蓝色横杠）
     if (customer.state !== "leaving" && customer.coin !== false) {
       const bob = Math.round(Math.sin(game.time * 3.2 + customer.id) * 1.5);
-      const cx = bx + 5, cy = by - 18 + bob;
+      const cx = bx + (isCat ? 5 : 9), cy = by - 18 - lift + bob;
       rect(cx - 1, cy - 1, 9, 9, "rgba(20,14,24,0.55)");
       iconCoin(cx, cy);
       if (customer.consoleBuyer) {
@@ -10258,9 +12727,9 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
         rect(cx + 7, cy + 9, 1, 1, "#ffd75a");
       }
     }
-    if (customer.mood === "♥") heart(bx + 3, by - 8, "#ff6b7a");
-    else if (customer.mood === "…") { rect(bx + 4, by - 5, 1, 1, C.uiText); rect(bx + 7, by - 5, 1, 1, C.uiText); rect(bx + 10, by - 5, 1, 1, C.uiText); }
-    else if (customer.mood) text(customer.mood, bx + 6, by - 14, C.uiText, 12, "center");
+    if (customer.mood === "♥") heart(bx + (isCat ? 3 : 6), by - 8 - lift, "#ff6b7a");
+    else if (customer.mood === "…") { for (let i = 0; i < 3; i++) rect(bx + (isCat ? 4 : 8) + i * 3, by - 5 - lift, 1, 1, C.uiText); }
+    else if (customer.mood) text(customer.mood, bx + (isCat ? 6 : 10), by - 14 - lift, C.uiText, 12, "center");
   }
 
   function drawDrop(drop) {
@@ -10408,29 +12877,119 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
 
   // ---------- HUD：猎人姓名牌 / 大怪物血条 / 道具栏式按键提示 ----------
   function plate(x, y, w, h) {
-    rect(x + 1, y + 2, w, h, "rgba(0,0,0,0.28)");
-    rect(x, y, w, h, C.uiBg);
-    box(x, y, w, h, C.uiLine);
-    rect(x + 1, y + 1, w - 2, 1, "rgba(255,255,255,0.07)");
-    rect(x + 1, y + h - 2, w - 2, 1, "rgba(0,0,0,0.35)");
+    const c = Math.max(1, Math.min(3, Math.floor(h / 5), Math.floor(w / 5)));
+    ctx.save();
+    // 投影
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(x + 1, y + 2, w, h);
+    // 切角铁牌
+    ctx.globalAlpha = 0.91;
+    ctx.fillStyle = C.uiBg;
+    ctx.beginPath();
+    ctx.moveTo(x + c, y); ctx.lineTo(x + w - c, y); ctx.lineTo(x + w, y + c);
+    ctx.lineTo(x + w, y + h - c); ctx.lineTo(x + w - c, y + h); ctx.lineTo(x + c, y + h);
+    ctx.lineTo(x, y + h - c); ctx.lineTo(x, y + c); ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    // 铜边 + 内高光
+    ctx.strokeStyle = C.uiLine;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,232,180,0.075)";
+    ctx.fillRect(x + c, y + 1, w - c * 2, 1);
+    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.fillRect(x + c, y + h - 2, w - c * 2, 1);
+    // 铆钉：让面板像铆接的铁牌
+    if (w >= 16 && h >= 12) {
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      for (const [px, py] of [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 5], [x + w - 5, y + h - 5]]) ctx.fillRect(px, py, 2, 2);
+      ctx.fillStyle = "rgba(232,200,140,0.75)";
+      for (const [px, py] of [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 5], [x + w - 5, y + h - 5]]) ctx.fillRect(px, py, 1, 1);
+    }
+    ctx.restore();
   }
   function bar(x, y, w, h, ratio, color, dark) {
-    rect(x, y, w, h, "#2a1a14");
-    const fill = Math.round((w - 2) * clamp(ratio, 0, 1));
-    if (fill > 0) { rect(x + 1, y + 1, fill, h - 3, color); rect(x + 1, y + h - 2, fill, 1, dark); }
+    rect(x, y, w, h, "#1a130e");
+    box(x, y, w, h, "#4a3a26");
+    const innerW = w - 2;
+    const fill = Math.round(innerW * clamp(ratio, 0, 1));
+    if (fill <= 0) return;
+    // 分段槽：每 6px 亮 5px，像猎人血槽的刻度
+    for (let i = 0; i < fill; i++) {
+      if (i % 6 === 5) continue;
+      rect(x + 1 + i, y + 1, 1, h - 2, color);
+    }
+    rect(x + 1, y + 1, fill, 1, "rgba(255,255,255,0.22)");
+    rect(x + 1, y + h - 2, fill, 1, dark);
+    // 末端烁光，便于一眼读出剩余量
+    if (fill > 1) rect(x + fill, y + 1, 1, h - 2, "rgba(255,246,214,0.5)");
+  }
+  // ---------- 复古机械键帽：深框 + 骨键面 + 刻字，按下时琥珀点亮 ----------
+  const KEYCAP_KEYS = {
+    "WASD": ["w", "a", "s", "d"], "A D": ["a", "d"], "W S": ["w", "s"],
+    "SPACE": [" "], "空格": [" "], "SHIFT": ["shift"],
+    "J": ["j"], "K": ["k"], "L": ["l"], "U": ["u"], "O": ["o"],
+    "Q": ["q"], "E": ["e"], "R": ["r"], "C": ["c"], "F": ["f"], "G": ["g"],
+    "I": ["i"], "P": ["p"], "B": ["b"], "V": ["v"], "H": ["h"], "ESC": ["escape"]
+  };
+  function keycapHeld(label) {
+    const list = KEYCAP_KEYS[label] || KEYCAP_KEYS[String(label).toUpperCase()];
+    return !!list && list.some(code => keys[code]);
+  }
+  // 返回键帽宽度；h 固定 13，键面 9 行 + 键裙 2 行 + 落影
+  function keycap(x, y, label, size = 10) {
+    const w = Math.max(12, measure(label, size) + 9);
+    const h = 13;
+    const on = keycapHeld(label);
+    rect(x + 1, y + 2, w, h - 1, "rgba(0,0,0,0.55)");
+    rect(x, y, w, h, "#070605");
+    rect(x, y, w, 1, on ? "#ffe6ae" : "#a68a5c");
+    rect(x, y + 1, w, h - 3, on ? "#cfa04e" : "#574b36");
+    rect(x, y + 1, w, 1, on ? "#ffe9b4" : "#857049");
+    rect(x + 1, y + h - 3, w - 2, 2, on ? "#8a6426" : "#2c2418");
+    rect(x + 1, y + h - 4, w - 2, 1, on ? "#efc98c" : "#443a28");
+    rect(x, y + h - 1, w, 1, "#040403");
+    text(label, x + Math.round(w / 2), y + 2, on ? "#2b1c08" : "#fdf2d8", size, "center", on ? "rgba(255,240,200,0.30)" : "#0a0805");
+    return w;
   }
   function keyHints(items, x, y, align = "left") {
-    const widths = items.map(([key, label]) => measure(key, 10) + 6 + 3 + measure(label, 12));
-    const total = widths.reduce((sum, value) => sum + value + 8, 0) - 8;
+    const caps = items.map(([key, label]) => {
+      const cap = key === "空格" ? "SPACE" : key;
+      const kw = Math.max(12, measure(cap, 10) + 9);
+      return { cap, label, kw, w: kw + 4 + measure(label, 12) };
+    });
+    const sum = caps.reduce((acc, c) => acc + c.w, 0);
+    const maxW = BW - x - 8;
+    let gap = 10;
+    if (sum + gap * (caps.length - 1) > maxW) gap = Math.max(4, Math.floor((maxW - sum) / Math.max(1, caps.length - 1)));
+    const total = sum + gap * (caps.length - 1);
     let cx = align === "right" ? x - total : align === "center" ? x - total / 2 : x;
-    items.forEach(([key, label], index) => {
-      const kw = measure(key, 10) + 6;
-      rect(cx, y, kw, 11, "#2a1a14"); box(cx, y, kw, 11, C.uiLineDark);
-      text(key, cx + 3, y, C.uiText, 10);
-      text(label, cx + kw + 3, y - 1, C.uiMuted, 12);
-      cx += widths[index] + 8;
+    caps.forEach(c => {
+      keycap(cx, y, c.cap);
+      text(c.label, cx + c.kw + 4, y + 2, C.uiMuted, 12);
+      cx += c.w + gap;
     });
     return total;
+  }
+  // 常驻转职提示：达到可转职等级后，镇上 / 室内一直显示，直到转职完成
+  function drawAdvanceHint() {
+    if (game.paused || game.mode === "dead") return;
+    if (game.mode !== "town" && game.mode !== "interior") return;
+    const opts = advanceOptions();
+    if (!opts.length) return;
+    const ready = opts.some(o => o.ready);
+    const label = `${ready ? "★" : "☆"} 可转职：${opts.map(o => o.name).join("/")} · 按 V 或前往公会`;
+    const w = measure(label, 12) + 24;
+    const x = Math.round(BW / 2 - w / 2);
+    const y = 206;
+    const pulse = 0.5 + 0.5 * Math.sin(game.time * 4);
+    ctx.save();
+    rect(x, y, w, 18, "rgba(30,20,10,0.88)");
+    box(x, y, w, 18, ready ? `rgba(255,215,90,${(0.5 + 0.4 * pulse).toFixed(2)})` : "rgba(180,160,120,0.5)");
+    rect(x + 2, y + 1, w - 4, 1, "rgba(255,228,166,0.18)");
+    text(label, BW / 2, y + 3, ready ? "#ffd75a" : "#d8c89a", 12, "center");
+    ctx.restore();
   }
   function drawHUD() {
     const p = game.player;
@@ -10485,33 +13044,41 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     const room = game.dungeon?.room || 0;
     const area = game.mode === "town" ? `星落镇 · 第 ${game.day} 天${game.town.event ? ` · ${game.town.event.name}` : ""}`
       : game.mode === "interior" ? (game.interior?.def?.title || "室内")
-      : game.mode === "dungeon" ? (room === 3 ? "地下城 · Boss 房" : `地下城 · 区域 ${room + 1}/3`) : "冒险暂止";
+      : game.mode === "dungeon" ? (game.dungeon?.iso
+        ? `地下城 · ${({ start: "入口", combat: "战斗房", elite: "精英房", treasure: "宝箱房", shrine: "祭坛房", boss: "Boss 房" })[window.MDIso?.room?.type] || "房间"}`
+        : (room === 3 ? "地下城 · Boss 房" : `地下城 · 区域 ${room + 1}/3`)) : "冒险暂止";
     const areaWidth = measure(area, 12) + 20;
     plate(BW - 6 - areaWidth, 26, areaWidth, 16);
     text(area, BW - 14, 28, "#fff0bd", 12, "right");
+    drawTownClock();
+    if (game.mode === "town" && game.banner) {
+      const b = game.banner;
+      ctx.globalAlpha = clamp(b.t / 0.35, 0, 1);
+      text(b.text, BW / 2, 186, b.color, 24, "center", "rgba(0,0,0,0.7)");
+      ctx.globalAlpha = 1;
+    }
     const hint = "H 帮助 · ESC 暂停";
     const hintWidth = measure(hint, 12) + 16;
     plate(BW - 6 - hintWidth, 6, hintWidth, 16);
     text(hint, BW - 14, 8, C.uiMuted, 12, "right");
-    if (game.mode === "dungeon" && room === 3) {
-      const boss = game.enemies.find(enemy => enemy.active && enemy.type === "boss");
-      if (boss) {
-        text("古代魔像", 62, 246, C.uiText, 12, "right", "rgba(0,0,0,0.6)");
+    const bossEnemy = game.mode === "dungeon" ? game.enemies.find(enemy => enemy.active && enemy.type === "boss") : null;
+    if (bossEnemy) {
+      const bossLabel = bossEnemy.bossName || BOSSES.find(b => b.id === bossEnemy.bossId)?.name || "古代魔像";
+      text(bossLabel, 62, 246, C.uiText, 12, "right", "rgba(0,0,0,0.6)");
         rect(68, 245, 180, 8, "#2a1a14"); box(68, 245, 180, 8, C.uiLineDark);
-        const fill = Math.round(178 * clamp(boss.hp / boss.maxHp, 0, 1));
+        const fill = Math.round(178 * clamp(bossEnemy.hp / bossEnemy.maxHp, 0, 1));
         if (fill > 0) {
-          rect(69, 246, fill, 3, boss.hp < boss.maxHp / 2 ? C.eyeRed : C.ember1);
+          rect(69, 246, fill, 3, bossEnemy.hp < bossEnemy.maxHp / 2 ? C.eyeRed : C.ember1);
           rect(69, 249, fill, 1, C.ember0);
         }
-        if ((boss.armorMax || 0) > 0) {
-          const aw = Math.round(178 * clamp((boss.armor || 0) / boss.armorMax, 0, 1));
+        if ((bossEnemy.armorMax || 0) > 0) {
+          const aw = Math.round(178 * clamp((bossEnemy.armor || 0) / bossEnemy.armorMax, 0, 1));
           rect(69, 251, 178, 2, "#241f28");
           if (aw > 0) {
-            rect(69, 251, aw, 2, ARMOR_TYPES[boss.armorType]?.color || "#c0ab86");
+            rect(69, 251, aw, 2, ARMOR_TYPES[bossEnemy.armorType]?.color || "#c0ab86");
             rect(69, 251, aw, 1, "rgba(255,255,255,0.35)");
           }
         }
-      }
     }
     const interaction = nearestInteraction();
     const promptKey = !game.paused && game.mode !== "dead" && interaction ? interaction.text : "";
@@ -10520,7 +13087,13 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       if (promptKey) { playSound("tab"); game.promptShownAt = game.time; }
     }
     if (interaction && !game.paused && game.mode !== "dead") {
-      const w = measure(interaction.text, 12) + 24;
+      // 提示前缀的按键也做成复古键帽：E / F / V / 空格 …
+      const m = /^([A-Z]|空格)\s+(.*)$/.exec(interaction.text);
+      const capLabel = m ? (m[1] === "空格" ? "SPACE" : m[1]) : null;
+      const body = m ? m[2] : interaction.text;
+      const capW = capLabel ? Math.max(12, measure(capLabel, 10) + 9) : 0;
+      const tinyW = capLabel ? capW + 5 + measure(body, 12) : measure(interaction.text, 12);
+      const w = tinyW + 24;
       const x = Math.round(BW / 2 - w / 2);
       const appear = clamp((game.time - (game.promptShownAt || 0)) / 0.16, 0, 1);
       const rise = Math.round((1 - appear) * 4);
@@ -10530,18 +13103,34 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       rect(x, 224 + rise, w, 18, C.uiBg);
       box(x, 224 + rise, w, 18, hexToRgba(C.uiLine, pulse));
       rect(x + 2, 224 + rise + 1, w - 4, 1, "rgba(255,228,166,0.18)");
-      text(interaction.text, BW / 2, 227 + rise, "#fff0bd", 12, "center");
+      if (capLabel) {
+        const startX = Math.round(BW / 2 - tinyW / 2);
+        keycap(startX, 226 + rise, capLabel);
+        text(body, startX + capW + 5, 227 + rise, "#fff0bd", 12);
+      } else {
+        text(interaction.text, BW / 2, 227 + rise, "#fff0bd", 12, "center");
+      }
       ctx.restore();
     }
-    rect(0, 256, BW, 14, "rgba(22,15,10,0.8)");
-    rect(0, 256, BW, 1, C.uiLineDark);
+    drawAdvanceHint();   // 达到可转职等级时，在互动提示上方常驻显示
+    // 底部操作条：皮革手册的底边，带一条琥珀分界与骨钉
+    const hudGrad = ctx.createLinearGradient(0, 256, 0, BH);
+    hudGrad.addColorStop(0, "rgba(38,31,22,0.94)");
+    hudGrad.addColorStop(1, "rgba(16,13,9,0.96)");
+    ctx.fillStyle = hudGrad;
+    ctx.fillRect(0, 256, BW, BH - 256);
+    rect(0, 256, BW, 1, "#8a6a3c");
+    rect(0, 257, BW, 1, "rgba(0,0,0,0.55)");
+    for (let i = 0; i < 10; i++) rect(4 + i * 52, 267, 2, 2, "rgba(226,196,138,0.22)");
     const hints = game.mode === "dungeon"
-      ? [["A D", "移动"], ["W S", "走位"], ["空格", "跳"], ["J", "攻击"], ["Shift", "闪避"], ["K", "技能"], ["E", "互动"]]
+      ? (game.dungeon?.iso
+        ? [["WASD", "走位"], ["J", "攻击"], ["Shift", "闪避"], ["Q", "守式"], ["K", "技能"], ["E", "互动"]]
+        : [["A D", "移动"], ["W S", "走位"], ["空格", "跳"], ["J", "攻击"], ["Shift", "闪避"], ["K", "技能"], ["E", "互动"]])
       : [["A D", "移动"], ["W S", "前后"], ["空格", "跳"], ["J", "挥击"], ["Shift", "翻滚"], ["E", "互动"]];
-    keyHints(hints, 8, 258);
+    keyHints(hints, 8, 257);
     if (game.mode === "dungeon") {
       const remaining = game.enemies.filter(enemy => enemy.active).length;
-      text(remaining ? `剩余怪物 ${remaining}` : "区域已清理", BW - 8, 257, remaining ? "#efb77d" : "#8fe0ac", 12, "right");
+      text(remaining ? `剩余怪物 ${remaining}` : (game.dungeon?.iso ? "房间已清理" : "区域已清理"), BW - 34, 220, remaining ? "#efb77d" : "#8fe0ac", 12, "right");
       const carry = [];
       if (game.potions.heal) carry.push(`1 治疗×${game.potions.heal}`);
       if (game.potions.mana) carry.push(`2 法力×${game.potions.mana}`);
@@ -10557,15 +13146,18 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
 
   // ---------- 界面：木板 / 羊皮纸 / 按钮 ----------
   function board(x, y, w, h) {
-    rect(x - 3, y - 3, w + 6, h + 6, C.brass1);
-    rect(x - 3, y - 3, w + 6, 1, C.brass0);
-    rect(x, y, w, h, C.wood2);
-    for (let yy = y; yy < y + h; yy += 12) {
-      rect(x, yy, w, 10, ((yy - y) / 12) % 2 ? C.wood1 : "#6a4426");
-      rect(x, yy + 10, w, 2, C.woodDark);
+    // 猎人公会木牌：熏黑皮革 + 黄铜包边 + 四角铆钉
+    rect(x - 4, y - 4, w + 8, h + 8, "#0c0a07");
+    rect(x - 3, y - 3, w + 6, h + 6, C.brass2);
+    rect(x - 3, y - 3, w + 6, 1, C.brass1);
+    rect(x, y, w, h, "#2a241a");
+    for (let yy = y; yy < y + h; yy += 11) rect(x, yy, w, 1, "rgba(0,0,0,0.22)");
+    rect(x, y, w, 1, "#4a4032");
+    box(x + 3, y + 3, w - 6, h - 6, "rgba(185,138,74,0.30)");
+    for (const [cx, cy] of [[x + 1, y + 1], [x + w - 4, y + 1], [x + 1, y + h - 4], [x + w - 4, y + h - 4]]) {
+      rect(cx, cy, 3, 3, C.brass1);
+      rect(cx, cy, 1, 1, C.brass0);
     }
-    rect(x, y, w, 1, C.wood0);
-    for (const [cx, cy] of [[4, 4], [w - 7, 4], [4, h - 7], [w - 7, h - 7]]) rect(x + cx, y + cy, 3, 3, C.brass0);
   }
   function parchment(x, y, w, h) {
     rect(x - 2, y - 2, w + 4, h + 4, C.brass1);
@@ -10606,6 +13198,412 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     rect(157, y + 6, 2, 2, C.brass0); rect(159, y + 8, 2, 2, C.brass0); rect(161, y + 10, 2, 2, C.brass0); rect(157, y + 12, 2, 2, C.brass0);
     text(label, 168, y + 4, C.uiText, 12);
     uiButtons.push({ x: 300, y: y * PX, w: 360, h: 40, action });
+  }
+
+  // ============================ 终章：三百年之约 ============================
+  function startEnding() {
+    if (game.mode === "ending") return;
+    if (!game.legend) game.legend = { year: GUARD_END_YEAR, cycle: 1, completed: false, introShown: true };
+    const total = ENDING_CREDITS.reduce((sum, line) => sum + line.size + line.gap, 0);
+    game.ending = { phase: "credits", t: 0, creditsDuration: (total + BH + 40) / 16, nextPage: 7 };
+    game.mode = "ending";
+    game.panelOpen = false;
+    game.paused = false;
+    game.helpOpen = false;
+    game.legend.year = GUARD_END_YEAR;
+    saveGame();
+    playSound("endingStart");
+  }
+  function updateEnding(dt) {
+    const e = game.ending;
+    if (!e) { game.mode = "title"; return; }
+    e.t += dt;
+    if (e.phase === "credits") {
+      if (e.t >= (e.nextPage || 7)) { e.nextPage = e.t + 7; playSound("page"); }
+      if (e.t >= e.creditsDuration) {
+        e.phase = "epilogue";
+        e.t = 0;
+        e.fadeSfx = false;
+        e.bellSfx = false;
+        e.stepClock = 0;
+        playSound("shimmer");
+      }
+      return;
+    }
+    if (!e.fadeSfx && e.t >= 4.5) { e.fadeSfx = true; playSound("shimmer"); }
+    if (!e.bellSfx && e.t >= 12.2) { e.bellSfx = true; playSound("endingBell"); }
+    if (e.t > 0.5 && e.t < 8) {
+      e.stepClock = (e.stepClock || 0) + dt;
+      if (e.stepClock >= 0.44) { e.stepClock = 0; playSound("step2"); }
+    }
+  }
+  function handleEndingKey() {
+    const e = game.ending;
+    if (!e) return;
+    if (e.phase === "credits") {
+      e.phase = "epilogue";
+      e.t = 0;
+      e.fadeSfx = false;
+      e.bellSfx = false;
+      e.stepClock = 0;
+      playSound("shimmer");
+    }
+    else if (e.phase === "epilogue" && e.t < 13) { e.t = 13; }
+    else finishEnding();
+  }
+  function finishEnding() {
+    game.legend.completed = true;
+    game.legend.year = GUARD_END_YEAR;
+    saveGame();
+    game.ending = null;
+    game.mode = "title";
+    game.panelOpen = false;
+    game.hadSave = true;
+    playSound("ui");
+  }
+
+  function drawEnding() {
+    const e = game.ending;
+    rect(0, 0, BW, BH, "#07060a");
+    if (!e) return;
+    if (e.phase === "credits") {
+      const t = e.t;
+      // 漂浮的余烬，让黑场不完全是死的
+      for (let i = 0; i < 26; i++) {
+        const x = (i * 97 + t * 3) % BW;
+        const y = BH - ((t * 7 + i * 41) % BH);
+        rect(x, y, 1, 1, `rgba(255,214,150,${0.05 + (i % 3) * 0.02})`);
+      }
+      lightPool(240, 120, 150, "#c9963a", 0.045);
+      let y = BH + 14 - t * 16;
+      for (const line of ENDING_CREDITS) {
+        const alpha = clamp(Math.min((y - 12) / 26, (BH - 22 - y) / 34), 0, 1);
+        if (alpha > 0.01 && y > -line.size - 10 && y < BH + line.size + 10) {
+          ctx.globalAlpha = alpha;
+          text(line.s, 240, y, line.color, line.size, "center", "#000000");
+          ctx.globalAlpha = 1;
+        }
+        y += line.size + line.gap;
+      }
+      const topFade = ctx.createLinearGradient(0, 0, 0, 58);
+      topFade.addColorStop(0, "rgba(5,4,9,1)");
+      topFade.addColorStop(1, "rgba(5,4,9,0)");
+      ctx.fillStyle = topFade;
+      ctx.fillRect(0, 0, BW, 58);
+      const bottomFade = ctx.createLinearGradient(0, BH - 46, 0, BH);
+      bottomFade.addColorStop(0, "rgba(5,4,9,0)");
+      bottomFade.addColorStop(1, "rgba(5,4,9,1)");
+      ctx.fillStyle = bottomFade;
+      ctx.fillRect(0, BH - 46, BW, 46);
+      drawEndingBars();
+      text("Enter 跳过", 240, BH - 14, "#6f6048", 8, "center");
+      if (t < 1.2) {
+        ctx.fillStyle = `rgba(5,4,9,${1 - t / 1.2})`;
+        ctx.fillRect(0, 0, BW, BH);
+      }
+      const tail = clamp((t - (e.creditsDuration - 2)) / 2, 0, 1);
+      if (tail > 0) {
+        ctx.fillStyle = `rgba(5,4,9,${tail})`;
+        ctx.fillRect(0, 0, BW, BH);
+      }
+      return;
+    }
+    const t = e.t;
+    const sky = ctx.createLinearGradient(0, 0, 0, 214);
+    sky.addColorStop(0, "#161428");
+    sky.addColorStop(0.34, "#332640");
+    sky.addColorStop(0.62, "#6a4050");
+    sky.addColorStop(0.84, "#b86a58");
+    sky.addColorStop(1, "#ffc47a");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, BW, 214);
+    const nuit = clamp(1 - t / 7, 0, 1);
+    if (nuit > 0) {
+      ctx.fillStyle = `rgba(10,10,26,${0.42 * nuit})`;
+      ctx.fillRect(0, 0, BW, 214);
+    }
+    // 星星在日出时慢慢退场
+    const starAlpha = clamp(1 - t / 7, 0, 1);
+    if (starAlpha > 0.02) {
+      for (let i = 0; i < 42; i++) {
+        const sx = (i * 73 + 11) % BW;
+        const sy = 8 + ((i * 37) % 96);
+        const twinkle = 0.45 + 0.55 * Math.abs(Math.sin(t * 0.9 + i));
+        rect(sx, sy, 1, 1, `rgba(232,228,255,${starAlpha * twinkle * 0.7})`);
+      }
+    }
+    // 太阳、光晕与朝阳光束
+    const rise = Math.min(1, t / 7);
+    const sunY = 156 - rise * 34;
+    lightPool(330, sunY, 70, "#ffcf8a", 0.2 + rise * 0.12);
+    for (let dy = -10; dy <= 10; dy++) {
+      const w = Math.round(Math.sqrt(100 - dy * dy) * 2);
+      rect(330 - w / 2, sunY + dy, w, 1, dy < -2 ? "#fff6d8" : "#ffdca0");
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.07 + rise * 0.05;
+    ctx.fillStyle = "#ffe0a8";
+    for (let i = 0; i < 5; i++) {
+      const rx = 330 + (i - 2) * 26;
+      ctx.beginPath();
+      ctx.moveTo(330, sunY);
+      ctx.lineTo(rx - 10, 214);
+      ctx.lineTo(rx + 10, 214);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    // 缓慢飘动的云带
+    for (let i = 0; i < 3; i++) {
+      const cx = ((i * 150 + t * (3 + i)) % (BW + 120)) - 60;
+      const cy = 52 + i * 22;
+      rect(cx, cy, 80 - i * 12, 2, "rgba(255,220,190,0.08)");
+      rect(cx + 14, cy + 3, 44, 1, "rgba(255,220,190,0.06)");
+    }
+    // 早起的鸟
+    if (t > 3.5) {
+      for (let i = 0; i < 3; i++) {
+        const bx = 90 + i * 120 + t * 12;
+        const by = 62 + i * 9 + Math.sin(t * 2 + i) * 2;
+        const flap = Math.sin(t * 8 + i) > 0 ? 1 : 0;
+        rect(bx, by, 2, 1, "rgba(28,20,32,0.55)");
+        rect(bx + 2, by - flap, 2, 1, "rgba(28,20,32,0.55)");
+        rect(bx + 4, by, 2, 1, "rgba(28,20,32,0.55)");
+      }
+    }
+    // 远山与近山，远山带一点视差
+    for (let x = -8; x < BW + 8; x += 8) {
+      const h = 16 + Math.round(Math.sin(x * 0.021) * 10 + Math.sin(x * 0.055) * 5);
+      rect(x - Math.min(9, t * 0.35), 160 - h, 8, h + 4, "#2b2340");
+    }
+    for (let x = 0; x < BW; x += 8) {
+      const h = 20 + Math.round(Math.sin(x * 0.03) * 8 + Math.sin(x * 0.07) * 4);
+      rect(x, 168 - h, 8, h + 2, "#241d33");
+    }
+    // 地平线暖光，把屋顶从夜色里托出来
+    const horizon = ctx.createLinearGradient(0, 172, 0, 214);
+    horizon.addColorStop(0, "rgba(255,170,110,0)");
+    horizon.addColorStop(1, `rgba(255,170,110,${0.12 + rise * 0.14})`);
+    ctx.fillStyle = horizon;
+    ctx.fillRect(0, 172, BW, 42);
+    // 天亮的整体暖色
+    ctx.fillStyle = `rgba(255,150,90,${0.04 + rise * 0.08})`;
+    ctx.fillRect(0, 0, BW, 214);
+    // 镇上的房子：窗灯随着旅人进城一盏盏亮起
+    const houses = [[0, 190, 52, 30], [56, 184, 40, 36], [100, 192, 34, 28], [190, 186, 44, 34], [238, 192, 30, 28], [272, 184, 40, 36], [316, 190, 34, 30], [356, 182, 48, 38], [410, 190, 70, 30]];
+    for (const [hx, hy, hw, hh] of houses) {
+      rect(hx, hy, hw, hh, "#171021");
+      for (let row = 0; row < 6; row++) rect(hx + row * 2, hy - row * 2, hw - row * 4, 2, "#171021");
+      rect(hx + 10, hy - 10, hw - 20, 1, `rgba(255,180,120,${0.1 + rise * 0.12})`);
+      const lit = clamp((t - 5 - hx * 0.012) / 1.4, 0, 1);
+      if (lit > 0) {
+        lightPool(hx + 10, hy + 12, 8, "#ffcf8a", 0.16 * lit);
+        rect(hx + 8, hy + 10, 4, 6, `rgba(255,210,130,${0.3 + 0.55 * lit})`);
+        rect(hx + hw - 12, hy + 14, 4, 6, `rgba(255,190,110,${0.18 + 0.5 * lit})`);
+      } else {
+        rect(hx + 8, hy + 10, 4, 6, "rgba(70,58,84,0.55)");
+        rect(hx + hw - 12, hy + 14, 4, 6, "rgba(70,58,84,0.4)");
+      }
+    }
+    rect(0, 214, BW, BH - 214, "#2a1d16");
+    rect(0, 214, BW, 2, `rgba(255,175,115,${0.05 + rise * 0.06})`);
+    rect(0, 218, BW, BH - 218, "#3a281c");
+    for (let i = 0; i < 9; i++) rect(150 + i * 18, 224 + i * 3, 60 - i * 4, 2, "#4a3424");
+    for (let i = 0; i < 7; i++) {
+      rect(186 + i * 16, 230 + i * 3, 2 + (i % 2), 1, `rgba(255,205,130,${0.08 + 0.05 * Math.sin(t + i)})`);
+    }
+    lightPool(167, 220, 76, "#ffb070", 0.05 + rise * 0.04);
+    // 街上的灯串
+    for (let i = 0; i < 11; i++) {
+      const lx = 36 + i * 40;
+      const ly = 201 + Math.round(Math.sin(i * 1.7 + t * 0.7) * 1);
+      const glow = 0.12 + 0.08 * (0.5 + 0.5 * Math.sin(t * 1.6 + i));
+      rect(lx, ly, 2, 3, "#3a2410");
+      rect(lx, ly + 1, 2, 1, `rgba(255,206,120,${0.35 + glow})`);
+      lightPool(lx + 1, ly + 2, 7, "#ffcf8a", glow);
+    }
+    // 大门
+    rect(118, 180, 10, 42, "#3a281c");
+    rect(206, 180, 10, 42, "#3a281c");
+    rect(118, 176, 98, 8, "#4a3424");
+    rect(126, 184, 82, 36, "#241811");
+    lightPool(167, 181, 9, "#ffcf8a", 0.12);
+    rect(166, 178, 3, 4, "rgba(255,210,130,0.8)");
+    // 旧守夜人：逆光剪影，化作光粒与一盏灯
+    const fade = clamp(1 - Math.max(0, t - 4.5) / 3.5, 0, 1);
+    lightPool(167, 198, 36, "#ffcf8a", 0.16 + 0.12 * (1 - fade));
+    if (fade > 0) {
+      const beam = ctx.createLinearGradient(0, 120, 0, 214);
+      beam.addColorStop(0, "rgba(255,214,150,0)");
+      beam.addColorStop(0.75, `rgba(255,214,150,${0.07 * fade})`);
+      beam.addColorStop(1, "rgba(255,214,150,0)");
+      ctx.fillStyle = beam;
+      ctx.fillRect(158, 120, 18, 94);
+      ctx.globalAlpha = fade;
+      drawEndingFigure(167, 214, "#1b1220", false, 0);
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 24; i++) {
+        const p = (t * 0.2 + i / 24) % 1;
+        const angle = i * 2.4 + t * 0.8;
+        const px = 167 + Math.cos(angle) * (5 + p * 12);
+        const py = 208 - p * 76;
+        rect(px, py, 1, 1, `rgba(255,224,160,${(1 - p) * fade * 0.85})`);
+      }
+    }
+    const lamp = clamp(1 - fade / 0.7, 0, 1);
+    if (lamp > 0) {
+      lightPool(167, 197, 18, "#ffd79a", 0.2 * lamp);
+      rect(165, 192, 4, 6, "#3a2410");
+      rect(166, 193, 2, 3, `rgba(255,220,150,${0.55 + 0.35 * lamp})`);
+    }
+    // 新旅人：从东边走进来
+    const nx = 430 - Math.min(1, t / 7) * 150;
+    const walking = t < 8;
+    const bob = walking ? Math.sin(t * 9) * 1 : 0;
+    if (walking && t > 0.6) {
+      for (let i = 0; i < 3; i++) {
+        const d = (t * 2.2 + i * 0.33) % 1;
+        rect(nx + 8 + d * 10, 212 - d * 2, 1, 1, `rgba(220,190,150,${(1 - d) * 0.3})`);
+      }
+    }
+    if (t > 0.5) drawEndingFigure(nx, 214 + bob, "#c98a4a", true, t);
+    lightPool(nx + 5, 206, 18, "#ffb070", 0.08);
+    lightPool(nx, 216, 26, "#ffb070", 0.05);
+    // 跟在后面的小猫
+    if (t > 1.6) drawEndingCat(nx - 20 + Math.sin(t * 9) * 1, 214, t);
+    // 空气里慢慢浮起的暖色光点
+    if (t > 7) {
+      for (let i = 0; i < 14; i++) {
+        const fx = 40 + ((i * 67 + Math.sin(t * 0.6 + i) * 20 + BW) % BW);
+        const fy = 198 + Math.sin(t * 1.2 + i * 1.3) * 8;
+        rect(fx, fy, 1, 1, `rgba(255,214,150,${0.12 + 0.2 * (0.5 + 0.5 * Math.sin(t * 2 + i))})`);
+      }
+    }
+    // 门口悄悄出来送行的镇民
+    if (t > 9) {
+      const shown = clamp((t - 9) / 1.2, 0, 1);
+      ctx.globalAlpha = shown;
+      drawEndingFolk(104, 214, "#241528", false, t);
+      drawEndingFolk(378, 214, "#241528", true, t);
+      ctx.globalAlpha = 1;
+    }
+    // 字幕逐句淡入淡出（底部压暗，保证在亮地面上也读得清）
+    const captionBg = ctx.createLinearGradient(0, 230, 0, 260);
+    captionBg.addColorStop(0, "rgba(5,4,9,0)");
+    captionBg.addColorStop(1, "rgba(5,4,9,0.62)");
+    ctx.fillStyle = captionBg;
+    ctx.fillRect(0, 230, BW, 30);
+    const captions = [
+      ["第三百年的清晨，星落镇的门自己开了。", 0, "#f3e3b8"],
+      ["旧守夜人的影子，慢慢化成了一盏灯。", 3, "#f3e3b8"],
+      ["一个陌生的旅人，背着旧货箱走进来。", 6, "#f3e3b8"],
+      ["他抬头看见满街的灯，和柜台上的剑。", 9, "#f3e3b8"],
+      ["「这里……需要人守着，对吗？」", 12, "#ffd75a"]
+    ];
+    for (const [line, start, color] of captions) {
+      if (t < start || t > start + 3.4) continue;
+      const a = clamp(Math.min((t - start) / 0.45, (start + 3.2 - t) / 0.45), 0, 1);
+      ctx.globalAlpha = a;
+      text(line, 240, 238, color, 10, "center", "#1a1008");
+      ctx.globalAlpha = 1;
+    }
+    // 终场木牌
+    if (t >= 13) {
+      const u = clamp((t - 13) / 1.1, 0, 1);
+      const a = 1 - (1 - u) * (1 - u);
+      ctx.fillStyle = `rgba(5,4,9,${0.3 * a})`;
+      ctx.fillRect(0, 0, BW, BH);
+      lightPool(240, 132, 100, "#ffd75a", 0.04 + 0.02 * Math.sin(t * 2.2));
+      ctx.globalAlpha = a;
+      board(112, 74, 256, 118);
+      text("至此，通关", 240, 100, "#ffe9a8", 26, "center", "#4a2e14");
+      text("三百年后，新的守护者推开了门。", 240, 130, "#c2ad86", 10, "center", "#20140a");
+      text(`第 ${game.legend.cycle} 轮回 · 守护仍在继续`, 240, 148, "#8f7c5c", 9, "center");
+      text("—— 献给每一个愿意留下的人 ——", 240, 162, "#8f7c5c", 8, "center");
+      text("按 Enter 回到标题", 240, 178, "#ffd75a", 9, "center");
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 18; i++) {
+        const p = (t * 0.12 + i * 0.11) % 1;
+        const px = 120 + ((i * 53 + Math.sin(t * 0.7 + i) * 30) % 240);
+        const py = 190 - p * 120;
+        rect(px, py, 1, 1, `rgba(255,220,150,${(1 - p) * a * 0.35})`);
+      }
+    }
+    // 暗角
+    const vignette = ctx.createRadialGradient(240, 130, 80, 240, 130, 260);
+    vignette.addColorStop(0, "rgba(0,0,0,0)");
+    vignette.addColorStop(1, "rgba(0,0,0,0.36)");
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, BW, BH);
+    if (t < 1.4) {
+      ctx.fillStyle = `rgba(5,4,9,${1 - t / 1.4})`;
+      ctx.fillRect(0, 0, BW, BH);
+    }
+    drawEndingBars();
+  }
+
+  function drawEndingFigure(x, baseY, color, traveler, t) {
+    const walking = traveler && t > 0.5 && t < 8;
+    const swing = walking ? Math.sin(t * 10) : 0;
+    const bob = walking ? Math.abs(swing) * 0.8 : 0;
+    rect(x - 7, baseY - 1, 15, 2, "rgba(0,0,0,0.28)");
+    // 腿：交替迈步
+    rect(x - 4 + swing * 1.4, baseY - 8, 3, 8, color);
+    rect(x + 2 - swing * 1.4, baseY - 8, 3, 8, color);
+    if (traveler) {
+      rect(x - 4 + swing * 1.4, baseY - 2, 4, 2, "#6b4a2f");
+      rect(x + 1 - swing * 1.4, baseY - 2, 4, 2, "#6b4a2f");
+    }
+    rect(x - 5, baseY - 19 + bob, 11, 12, color);
+    if (traveler) {
+      rect(x - 9, baseY - 17 + bob, 4, 9, "#8a5a34");
+      rect(x - 8, baseY - 16 + bob, 2, 4, "#a06a3e");
+      rect(x + 3, baseY - 17 + bob, 2, 10, "#6b4a2f");
+      rect(x + 6, baseY - 10 + bob, 6, 2, "#c2ad86");
+      rect(x - 5, baseY - 20 + bob, 11, 2, "#a8433a");
+      rect(x - 7 - Math.abs(swing) * 2, baseY - 20 + bob, 2, 4, "#a8433a");
+      rect(x - 4 - swing * 2, baseY - 15 + bob, 1, 6, "#b8794a");
+    } else {
+      rect(x - 7, baseY - 18, 3, 14, color);
+      rect(x + 5, baseY - 17, 2, 12, color);
+    }
+    rect(x - 3, baseY - 25 + bob, 7, 6, traveler ? "#e8c090" : color);
+    rect(x - 4, baseY - 27 + bob, 8, 3, traveler ? "#4a3226" : color);
+    if (traveler) rect(x + 3, baseY - 23 + bob, 1, 1, "#3a2418");
+  }
+
+  function drawEndingCat(x, baseY, t) {
+    const bob = Math.abs(Math.sin(t * 9)) * 1;
+    rect(x - 4, baseY - 4 - bob, 8, 3, "#2a1a32");
+    rect(x + 3, baseY - 8 - bob, 3, 4, "#2a1a32");
+    rect(x + 3, baseY - 9 - bob, 1, 2, "#2a1a32");
+    rect(x + 5, baseY - 9 - bob, 1, 2, "#2a1a32");
+    rect(x + 5, baseY - 7 - bob, 1, 1, "rgba(255,200,130,0.65)");
+    rect(x + 5, baseY - 5 - bob, 1, 2, "rgba(255,190,120,0.3)");
+    const tail = Math.sin(t * 5) * 2;
+    rect(x - 6, baseY - 5 - bob + tail * 0.4, 2, 1, "#2a1a32");
+  }
+
+  function drawEndingFolk(x, baseY, color, wave, t) {
+    rect(x - 6, baseY - 1, 13, 2, "rgba(0,0,0,0.22)");
+    rect(x - 3, baseY - 15, 7, 11, color);
+    rect(x - 2, baseY - 21, 5, 6, color);
+    rect(x + 3, baseY - 15, 1, 11, "rgba(255,190,120,0.28)");
+    if (wave) {
+      const up = Math.sin(t * 4) * 2;
+      rect(x + 4, baseY - 20 + up, 1, 7, color);
+    } else {
+      rect(x - 4, baseY - 14, 1, 7, color);
+      rect(x + 4, baseY - 13, 1, 3, "rgba(255,210,130,0.5)");
+    }
+    rect(x + 1, baseY - 19, 1, 1, "rgba(255,210,140,0.55)");
+  }
+
+  function drawEndingBars() {
+    rect(0, 0, BW, 10, "#050409");
+    rect(0, BH - 10, BW, 10, "#050409");
+    rect(0, 10, BW, 1, "rgba(201,150,58,0.24)");
+    rect(0, BH - 11, BW, 1, "rgba(201,150,58,0.2)");
   }
 
   function drawTitle() {
@@ -10697,6 +13695,10 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     rect(206, 69, 68, 1, "rgba(232,199,117,0.22)");
     text("白天经营小店，夜晚深入地底", 240, 78, "#f7ead0", 12, "center", "rgba(0,0,0,0.75)");
     text("把每一次冒险，变成星落镇的繁荣", 240, 94, "#f7ead0", 12, "center", "rgba(0,0,0,0.75)");
+    if (game.legend?.completed) {
+      text(`第 ${game.legend.cycle} 轮回 · 三百年之约已完成`, 240, 118, "#ffd75a", 11, "center", "rgba(0,0,0,0.85)");
+      text("新的守护者正在镇上等你", 240, 134, "#cbb894", 10, "center", "rgba(0,0,0,0.85)");
+    }
     if (game.hadSave) {
       drawCanvasButton(W / 2 - 238, 456, 220, 44, "继续冒险", () => startGame(false), true);
       drawCanvasButton(W / 2 + 18, 456, 220, 44, "开始新游戏", () => startGame(true));
@@ -10824,7 +13826,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     drawCanvasButton(52, 452, 272, 32, "4 换伙伴", () => battleAction("switch"));
     drawCanvasButton(344, 452, 272, 32, `5 捕捉 ${Math.round(captureChance() * 100)}%`, () => battleAction("capture"));
     drawCanvasButton(636, 452, 272, 32, "6 逃跑 70%", () => battleAction("flee"));
-    if (battle.flash > 0) rect(0, 0, BW, BH, `rgba(255,255,255,${Math.min(0.5, battle.flash * 4)})`);
+    if (battle.flash > 0) rect(0, 0, BW, BH, `rgba(255,255,255,${Math.min(0.5 * FX_COMFORT.flash, battle.flash * 4)})`);
   }
 
   function drawBattleStage(playerSpecies, wildSpecies) {
@@ -10892,23 +13894,23 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     text("冒险者手册", 240, 34, C.ink, 24, "center");
     rect(52, 64, 376, 1, C.parchmentDark);
     const lines = [
-      "A / D 或 ← / →   左右移动",
-      "W / S 前后走位 · 空格 跳跃",
-      "J   三段连招，连按自动衔接",
-      "S / ↓ + J   上挑 / 空中坠星斩",
-      "Shift   翻滚闪避，可取消攻击",
-      "K / L / U / O   技能 / 必杀",
-      "C   释放已领悟的 Boss 技能（击败 Boss 获得）",
-      "E   设施 / NPC / 伙伴对战",
+      "A / D 或 ← / →   左右移动（城镇）",
+      "地牢：WASD 八方向走位，J 三段斩，Shift 闪避，Q 守式",
+      "K / L / U / O   地牢技能：裂空斩 / 回旋斩 / 星辉波 / 守护领域",
+      "R   究极解放（FOCUS 满百）· C 已领悟的 Boss 技能",
+      "空格   跳跃（城镇）· 闪避中的完美时机可触发慢动作",
+      "E   开门 / 开宝箱 / 传送阵 / 设施与 NPC",
+      "地牢清怪后门会亮起：向东走进入下一间，向西返回上一间",
+      "V   职业 · 转职 / 觉醒",
       "Esc   取消选址 / 关闭面板 / 暂停"
     ];
     lines.forEach((line, index) => {
-      text(line, 58, 68 + index * 15, C.ink, 12);
+      text(line, 58, 64 + index * 13, C.ink, 12);
     });
-    text("剑快连、锤重击：骷髅兵与魔像的护甲，用碎甲战锤破得更快。", 240, 190, C.inkSoft, 12, "center");
-    text("每轮地下城随机轮换：布局、主题与怪物阵容都不同；击败镇守 Boss 掉专属武器并领悟它的技能。", 240, 202, C.inkSoft, 12, "center");
-    text("打怪会掉落饰品（护符 / 戒指 / 饰品 / 徽记），在面板「饰品」页查看与管理。", 240, 214, C.inkSoft, 12, "center");
-    text("建设 → 设施一览可「加盖楼层」，楼上透明可见、每层解锁新功能。", 240, 226, C.inkSoft, 12, "center");
+    text("剑快连、锤重击：骷髅兵与魔像的护甲，用碎甲战锤破得更快。", 240, 196, C.inkSoft, 12, "center");
+    text("每轮地下城随机轮换：布局、主题与怪物阵容都不同；击败镇守 Boss 掉专属武器并领悟它的技能。", 240, 208, C.inkSoft, 12, "center");
+    text("打怪会掉落饰品（护符 / 戒指 / 饰品 / 徽记），在面板「饰品」页查看与管理。", 240, 220, C.inkSoft, 12, "center");
+    text("建设 → 设施一览可「加盖楼层」，楼上透明可见、每层解锁新功能。", 240, 232, C.inkSoft, 12, "center");
     drawCanvasButton(W / 2 - 105, 452, 210, 36, "明白了", () => { game.helpOpen = false; });
   }
 
@@ -10990,10 +13992,22 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, BW, BH);
-    const shake = Math.round(game.screenShake / PX);
+    if (game.mode === "ending") {
+      uiButtons.length = 0;
+      drawEnding();
+      if (screen) {
+        screen.imageSmoothingEnabled = false;
+        screen.drawImage(buffer, 0, 0, W, H);
+      }
+      return;
+    }
+    const shake = Math.round(game.screenShake * FX_COMFORT.shake / PX);
     ctx.save();
     if (shake > 0) ctx.translate(Math.round(rand(-shake, shake)), Math.round(rand(-shake, shake)));
-    if (game.mode === "dungeon" || (game.mode === "dead" && game.savedInDungeon)) drawDungeon();
+    if (game.mode === "dungeon" || (game.mode === "dead" && game.savedInDungeon)) {
+      if (game.dungeon?.iso && window.MDIso) window.MDIso.draw(ctx);
+      else drawDungeon();
+    }
     else if (game.mode === "interior") drawInterior();
     else drawTown();
     ctx.restore();
@@ -11001,7 +14015,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (game.mode !== "title") drawHUD();
     drawCombatHud();   // 战斗 HUD：技能栏 / 连击 / 技能横幅（内部按模式过滤）
     if (game.flash > 0) {
-      ctx.fillStyle = `rgba(255,70,80,${game.flash * 0.35})`;
+      ctx.fillStyle = `rgba(255,70,80,${game.flash * 0.35 * FX_COMFORT.flash})`;
       ctx.fillRect(0, 0, BW, BH);
     }
     uiButtons.length = 0;
@@ -11009,6 +14023,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     if (game.battle) drawBeastBattle();
     if (game.mode === "title") drawTitle();
     if (game.mode === "dead") drawDeath();
+    if (game.dialogue) drawDialogueOverlay();
     if (game.paused) drawPause();
     if (game.helpOpen) drawHelp();
     if (game.weddingPicker) drawWeddingPicker();
