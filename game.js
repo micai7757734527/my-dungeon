@@ -4238,7 +4238,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       html += `<div class="skill-row"><kbd>${key}</kbd><div><strong>${m.name}${m.ult ? " <em class='ult-tag'>必杀</em>" : ""}</strong><small>${meta}</small><p>${m.desc || "普攻连段的一式。"}</p></div></div>`;
     }
     html += `</div>`;
-    if (game.dungeon?.iso) html += `<p class="panel-note">斜俯视地牢中：J 三段斩 · Shift 闪避 · Q 守式；K / L / U / O = 裂空斩 / 回旋斩 / 星辉波 / 守护领域。</p>`;
+    if (game.dungeon?.iso) html += `<p class="panel-note">斜俯视地牢中：J 普攻（拳师 / 剑士按职业连段逐帧出招，枪手 / 法师发射弹丸）· Shift 闪避 · Q 守式；K / L / U / O = 裂空斩 / 回旋斩 / 星辉波 / 守护领域。</p>`;
     if ((game.hero.bossSkills || []).length) html += `<p class="panel-note">已领悟 Boss 技能 ${game.hero.bossSkills.length} 个，按 C 键释放（「饰品」页可切换出战）。</p>`;
     if (cls.next.length) {
       html += `<h3 class="sub-heading">转职 <em>Lv.${cls.next.map(id => CLASSES[id].req).join(" / ")} 解锁</em></h3>`;
@@ -4363,7 +4363,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
       const tw = 300;
       plate(BW / 2 - tw / 2, 96, tw, 30);
       if (game.dungeon.iso) {
-        text("WASD 八方向走位 · J 三段斩", BW / 2, 99, "#fff0bd", 12, "center");
+        text("WASD 八方向走位 · J 普攻（近战连段 / 远程射击）", BW / 2, 99, "#fff0bd", 12, "center");
         text("Shift 闪避；敌人亮红光时闪避触发完美反击", BW / 2, 112, C.uiMuted, 12, "center");
       } else {
         text("J×3 连斩 · S+J 上挑 · 空中 J 追击", BW / 2, 99, "#fff0bd", 12, "center");
@@ -13895,7 +13895,7 @@ function heroXpNeed() { return Math.round(18 * game.hero.level + 12); }
     rect(52, 64, 376, 1, C.parchmentDark);
     const lines = [
       "A / D 或 ← / →   左右移动（城镇）",
-      "地牢：WASD 八方向走位，J 三段斩，Shift 闪避，Q 守式",
+      "地牢：WASD 八方向走位 · J 普攻（近战连段 / 远程射击）· Shift 闪避 · Q 守式",
       "K / L / U / O   地牢技能：裂空斩 / 回旋斩 / 星辉波 / 守护领域",
       "R   究极解放（FOCUS 满百）· C 已领悟的 Boss 技能",
       "空格   跳跃（城镇）· 闪避中的完美时机可触发慢动作",

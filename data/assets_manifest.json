@@ -562,6 +562,14 @@
       "note": ""
     },
     {
+      "file": "assets/items/amulet_ice.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/antidote.png",
       "kind": "item-icon",
       "w": 16,
@@ -579,6 +587,14 @@
     },
     {
       "file": "assets/items/armor_leather.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/axe_war.png",
       "kind": "item-icon",
       "w": 16,
       "h": 16,
@@ -610,6 +626,22 @@
       "note": ""
     },
     {
+      "file": "assets/items/bomb_fire.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/bomb_ice.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/bone.png",
       "kind": "item-icon",
       "w": 16,
@@ -619,6 +651,22 @@
     },
     {
       "file": "assets/items/bone_meal.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/boots_swift.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/bow_long.png",
       "kind": "item-icon",
       "w": 16,
       "h": 16,
@@ -674,7 +722,31 @@
       "note": ""
     },
     {
+      "file": "assets/items/claw_beast.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/cloak_shadow.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/coin_pouch.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/crossbow.png",
       "kind": "item-icon",
       "w": 16,
       "h": 16,
@@ -714,6 +786,54 @@
       "note": ""
     },
     {
+      "file": "assets/items/dragon_scale.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/ecto_gel.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/elixir_life.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/elixir_mana.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/ember_core.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/fang_sharp.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/gel_pudding.png",
       "kind": "item-icon",
       "w": 16,
@@ -730,6 +850,14 @@
       "note": ""
     },
     {
+      "file": "assets/items/gloves_ogre.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/goblin_ear.png",
       "kind": "item-icon",
       "w": 16,
@@ -738,7 +866,31 @@
       "note": ""
     },
     {
+      "file": "assets/items/helm_iron.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/helm_wing.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/herb.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/hide_hard.png",
       "kind": "item-icon",
       "w": 16,
       "h": 16,
@@ -778,6 +930,14 @@
       "note": ""
     },
     {
+      "file": "assets/items/ore_star.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/potion_hp.png",
       "kind": "item-icon",
       "w": 16,
@@ -802,7 +962,23 @@
       "note": ""
     },
     {
+      "file": "assets/items/potion_mp_big.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/relic_coin.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/relic_idol.png",
       "kind": "item-icon",
       "w": 16,
       "h": 16,
@@ -818,6 +994,22 @@
       "note": ""
     },
     {
+      "file": "assets/items/ring_silver.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/rune_shard.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/shield_wood.png",
       "kind": "item-icon",
       "w": 16,
@@ -826,7 +1018,23 @@
       "note": ""
     },
     {
+      "file": "assets/items/silk_frost.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/slime_gel.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/spear_knight.png",
       "kind": "item-icon",
       "w": 16,
       "h": 16,
@@ -858,6 +1066,14 @@
       "note": ""
     },
     {
+      "file": "assets/items/sword_falchion.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
       "file": "assets/items/sword_iron.png",
       "kind": "item-icon",
       "w": 16,
@@ -875,6 +1091,14 @@
     },
     {
       "file": "assets/items/sword_rusty.png",
+      "kind": "item-icon",
+      "w": 16,
+      "h": 16,
+      "anchor": "center",
+      "note": ""
+    },
+    {
+      "file": "assets/items/tonic_crit.png",
       "kind": "item-icon",
       "w": 16,
       "h": 16,

@@ -57,6 +57,13 @@
     o: { name: "守护领域", dur: 0.38, poses: [[0, "guard"]] }
   };
 
+  // 法杖 / 念气珠的普攻改为远程法弹，动作用施法姿势而不是杖击
+  const STAFF_ANIM = [
+    { name: "星弹", dur: 0.26, poses: [[0, "cast"]], steps: [{ at: 0.06, shoot: true }] },
+    { name: "连弹", dur: 0.265, poses: [[0, "castUp"]], steps: [{ at: 0.06, shoot: true }] },
+    { name: "聚能弹", dur: 0.28, poses: [[0, "cast"]], steps: [{ at: 0.08, shoot: true }] }
+  ];
+
   // 按职业武器判断战斗形态：枪 / 法杖走远程，拳套走近战拳脚，其余走近战刀剑
   function weaponStyle(cls) {
     const w = cls?.look?.weapon;
@@ -417,10 +424,11 @@
     const cls = b.heroClass();
     const style = weaponStyle(cls);
     const ranged = style === "gun" || style === "staff";
-    const defs = comboDefs(cls);
-    S.combo = S.comboT > 0 ? (S.combo % 3) + 1 : 1;
+    const defs = style === "staff" ? STAFF_ANIM : comboDefs(cls);
+    S.combo = S.comboT > 0 ? (S.combo % defs.length) + 1 : 1;
     S.comboT = 0.9;
     const def = defs[(S.combo - 1) % defs.length];
+    const finisher = S.combo === defs.length;
     // 直接驱动人物骨骼动画：普攻按职业连段逐帧播放（勾拳 / 上踢 / 挥剑 / 抬枪 / 施法）
     p.move = { def, t: 0, hitDone: true };
     const dur = def.dur || 0.26;
@@ -428,12 +436,12 @@
     const a = aimAngle(ranged ? 560 : 300);
     S.lastMoveAngle = a;
     p.dir = Math.cos(a) >= 0 ? 1 : -1;
-    const mult = S.combo === 3 ? 1.55 : S.combo === 2 ? 1.15 : 1;
+    const mult = finisher ? 1.55 : S.combo === 2 ? 1.15 : S.combo === 3 ? 1.3 : 1;
     S.swing = ranged ? 0.1 : 0.2;
     S.swingAngle = a;
-    S.swingReach = ranged ? 54 : (style === "fist" ? 94 : 116);
+    S.swingReach = ranged ? 54 : (style === "fist" ? (finisher ? 106 : 94) : (finisher ? 132 : 116));
     // 伤害在动画的“出招帧”结算，而不是按键瞬间
-    S.strike = { t: ranged ? 0.07 : Math.min(0.12, dur * 0.42), style, angle: a, mult, combo: S.combo, cls };
+    S.strike = { t: ranged ? 0.07 : Math.min(0.12, dur * 0.42), style, angle: a, mult, finisher, cls };
     b.playSound(ranged ? "shoot" : "swing");
   }
 
@@ -460,12 +468,13 @@
       b.playSound("shoot");
       return;
     }
-    // 近战：拳套短而快，刀剑长而重；第三段扩大范围并重击退
-    const reach = st.style === "fist" ? (st.combo === 3 ? 106 : 94) : (st.combo === 3 ? 132 : 112);
-    const half = st.combo === 3 ? 1.15 : 0.95;
+    // 近战：拳套短而快，刀剑长而重；终结段扩大范围并重击退
+    const fin = !!st.finisher;
+    const reach = st.style === "fist" ? (fin ? 106 : 94) : (fin ? 132 : 112);
+    const half = fin ? 1.15 : 0.95;
     sectorDamage(c, a, reach, half, st.mult, {
-      kb: st.combo === 3 ? 250 : 160, stop: st.combo === 3 ? 0.05 : 0.025,
-      shake: st.combo === 3 ? 4 : 1.5, tex: "slash"
+      kb: fin ? 250 : 160, stop: fin ? 0.05 : 0.025,
+      shake: fin ? 4 : 1.5, tex: "slash"
     });
     FX("flash", c.x + Math.cos(a) * 40, c.d + Math.sin(a) * 40, { dy: 20, r: 7, c: "#fff3d6" });
   }
