@@ -1,0 +1,456 @@
+[
+  {
+    "id": "slash",
+    "name": "斩击弧光",
+    "frames": 4,
+    "fps": 24,
+    "size": [
+      48,
+      48
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": true,
+    "trigger": "J 斩击出手帧（三段连斩第 1/2 段）",
+    "files": [
+      "assets/vfx/slash_0.png",
+      "assets/vfx/slash_1.png",
+      "assets/vfx/slash_2.png",
+      "assets/vfx/slash_3.png"
+    ]
+  },
+  {
+    "id": "slash_heavy",
+    "name": "重斩弧光",
+    "frames": 4,
+    "fps": 20,
+    "size": [
+      56,
+      56
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": true,
+    "trigger": "三段连斩第 3 段 / 蓄力重斩",
+    "files": [
+      "assets/vfx/slash_heavy_0.png",
+      "assets/vfx/slash_heavy_1.png",
+      "assets/vfx/slash_heavy_2.png",
+      "assets/vfx/slash_heavy_3.png"
+    ]
+  },
+  {
+    "id": "spark_hit",
+    "name": "命中火花",
+    "frames": 4,
+    "fps": 30,
+    "size": [
+      24,
+      24
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "每次命中的受击点",
+    "files": [
+      "assets/vfx/spark_hit_0.png",
+      "assets/vfx/spark_hit_1.png",
+      "assets/vfx/spark_hit_2.png",
+      "assets/vfx/spark_hit_3.png"
+    ]
+  },
+  {
+    "id": "spark_crit",
+    "name": "暴击爆发",
+    "frames": 4,
+    "fps": 30,
+    "size": [
+      32,
+      32
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "暴击 / 第三段命中 / 精英怪受创",
+    "files": [
+      "assets/vfx/spark_crit_0.png",
+      "assets/vfx/spark_crit_1.png",
+      "assets/vfx/spark_crit_2.png",
+      "assets/vfx/spark_crit_3.png"
+    ]
+  },
+  {
+    "id": "impact_ring",
+    "name": "冲击环",
+    "frames": 3,
+    "fps": 24,
+    "size": [
+      40,
+      40
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "重击命中 / 落地 / Boss 受创",
+    "files": [
+      "assets/vfx/impact_ring_0.png",
+      "assets/vfx/impact_ring_1.png",
+      "assets/vfx/impact_ring_2.png"
+    ]
+  },
+  {
+    "id": "burst_slime",
+    "name": "史莱姆飞溅",
+    "frames": 4,
+    "fps": 20,
+    "size": [
+      32,
+      32
+    ],
+    "blend": "normal",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "史莱姆死亡",
+    "files": [
+      "assets/vfx/burst_slime_0.png",
+      "assets/vfx/burst_slime_1.png",
+      "assets/vfx/burst_slime_2.png",
+      "assets/vfx/burst_slime_3.png"
+    ]
+  },
+  {
+    "id": "burst_skeleton",
+    "name": "骸骨崩碎",
+    "frames": 4,
+    "fps": 20,
+    "size": [
+      32,
+      32
+    ],
+    "blend": "normal",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "骷髅兵死亡",
+    "files": [
+      "assets/vfx/burst_skeleton_0.png",
+      "assets/vfx/burst_skeleton_1.png",
+      "assets/vfx/burst_skeleton_2.png",
+      "assets/vfx/burst_skeleton_3.png"
+    ]
+  },
+  {
+    "id": "burst_bat",
+    "name": "蝙蝠消散",
+    "frames": 4,
+    "fps": 20,
+    "size": [
+      32,
+      32
+    ],
+    "blend": "normal",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "蝙蝠死亡",
+    "files": [
+      "assets/vfx/burst_bat_0.png",
+      "assets/vfx/burst_bat_1.png",
+      "assets/vfx/burst_bat_2.png",
+      "assets/vfx/burst_bat_3.png"
+    ]
+  },
+  {
+    "id": "burst_goblin",
+    "name": "哥布林爆碎",
+    "frames": 4,
+    "fps": 20,
+    "size": [
+      32,
+      32
+    ],
+    "blend": "normal",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "哥布林死亡",
+    "files": [
+      "assets/vfx/burst_goblin_0.png",
+      "assets/vfx/burst_goblin_1.png",
+      "assets/vfx/burst_goblin_2.png",
+      "assets/vfx/burst_goblin_3.png"
+    ]
+  },
+  {
+    "id": "burst_boss",
+    "name": "魔像碎裂",
+    "frames": 5,
+    "fps": 18,
+    "size": [
+      56,
+      56
+    ],
+    "blend": "normal",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "魔像死亡 / 部位破坏",
+    "files": [
+      "assets/vfx/burst_boss_0.png",
+      "assets/vfx/burst_boss_1.png",
+      "assets/vfx/burst_boss_2.png",
+      "assets/vfx/burst_boss_3.png",
+      "assets/vfx/burst_boss_4.png"
+    ]
+  },
+  {
+    "id": "dust_land",
+    "name": "落地扬尘",
+    "frames": 4,
+    "fps": 15,
+    "size": [
+      32,
+      24
+    ],
+    "blend": "normal",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "落地 / 翻滚结束",
+    "files": [
+      "assets/vfx/dust_land_0.png",
+      "assets/vfx/dust_land_1.png",
+      "assets/vfx/dust_land_2.png",
+      "assets/vfx/dust_land_3.png"
+    ]
+  },
+  {
+    "id": "dust_run",
+    "name": "跑动尘土",
+    "frames": 3,
+    "fps": 10,
+    "size": [
+      16,
+      12
+    ],
+    "blend": "normal",
+    "anchor": "center",
+    "loop": true,
+    "mirrorHint": false,
+    "trigger": "奔跑中每 0.2s（循环）",
+    "files": [
+      "assets/vfx/dust_run_0.png",
+      "assets/vfx/dust_run_1.png",
+      "assets/vfx/dust_run_2.png"
+    ]
+  },
+  {
+    "id": "star_shot",
+    "name": "星辉弹体",
+    "frames": 4,
+    "fps": 12,
+    "size": [
+      16,
+      16
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": true,
+    "mirrorHint": false,
+    "trigger": "星辉冲击弹体（循环）",
+    "files": [
+      "assets/vfx/star_shot_0.png",
+      "assets/vfx/star_shot_1.png",
+      "assets/vfx/star_shot_2.png",
+      "assets/vfx/star_shot_3.png"
+    ]
+  },
+  {
+    "id": "star_burst",
+    "name": "星辉爆裂",
+    "frames": 4,
+    "fps": 24,
+    "size": [
+      48,
+      48
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "星辉冲击命中",
+    "files": [
+      "assets/vfx/star_burst_0.png",
+      "assets/vfx/star_burst_1.png",
+      "assets/vfx/star_burst_2.png",
+      "assets/vfx/star_burst_3.png"
+    ]
+  },
+  {
+    "id": "star_mark",
+    "name": "星痕标记",
+    "frames": 2,
+    "fps": 6,
+    "size": [
+      16,
+      16
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": true,
+    "mirrorHint": false,
+    "trigger": "星痕挂载在敌人身上（循环）",
+    "files": [
+      "assets/vfx/star_mark_0.png",
+      "assets/vfx/star_mark_1.png"
+    ]
+  },
+  {
+    "id": "star_detonate",
+    "name": "星痕引爆",
+    "frames": 4,
+    "fps": 22,
+    "size": [
+      48,
+      48
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "星痕引爆",
+    "files": [
+      "assets/vfx/star_detonate_0.png",
+      "assets/vfx/star_detonate_1.png",
+      "assets/vfx/star_detonate_2.png",
+      "assets/vfx/star_detonate_3.png"
+    ]
+  },
+  {
+    "id": "loot_sparkle",
+    "name": "掉落闪光",
+    "frames": 4,
+    "fps": 15,
+    "size": [
+      16,
+      16
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "战利品掉落 / 拾取",
+    "files": [
+      "assets/vfx/loot_sparkle_0.png",
+      "assets/vfx/loot_sparkle_1.png",
+      "assets/vfx/loot_sparkle_2.png",
+      "assets/vfx/loot_sparkle_3.png"
+    ]
+  },
+  {
+    "id": "impact_burst",
+    "name": "打击帧爆发",
+    "frames": 2,
+    "fps": 60,
+    "size": [
+      64,
+      64
+    ],
+    "blend": "normal",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "击杀冻结第一帧 / Boss 处决 / 第 3 段重斩命中",
+    "files": [
+      "assets/vfx/impact_burst_0.png",
+      "assets/vfx/impact_burst_1.png"
+    ]
+  },
+  {
+    "id": "kill_star",
+    "name": "击杀白星",
+    "frames": 4,
+    "fps": 30,
+    "size": [
+      32,
+      32
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "击杀冻结瞬间（受击点）",
+    "files": [
+      "assets/vfx/kill_star_0.png",
+      "assets/vfx/kill_star_1.png",
+      "assets/vfx/kill_star_2.png",
+      "assets/vfx/kill_star_3.png"
+    ]
+  },
+  {
+    "id": "witch_ring",
+    "name": "星辉时刻环",
+    "frames": 3,
+    "fps": 18,
+    "size": [
+      48,
+      48
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": false,
+    "trigger": "慢动作触发瞬间（玩家中心）",
+    "files": [
+      "assets/vfx/witch_ring_0.png",
+      "assets/vfx/witch_ring_1.png",
+      "assets/vfx/witch_ring_2.png"
+    ]
+  },
+  {
+    "id": "deflect_spark",
+    "name": "弹反火花",
+    "frames": 4,
+    "fps": 30,
+    "size": [
+      24,
+      24
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": false,
+    "mirrorHint": true,
+    "trigger": "完美闪避 / 擦边弹反的受击点",
+    "files": [
+      "assets/vfx/deflect_spark_0.png",
+      "assets/vfx/deflect_spark_1.png",
+      "assets/vfx/deflect_spark_2.png",
+      "assets/vfx/deflect_spark_3.png"
+    ]
+  },
+  {
+    "id": "slowmo_lines",
+    "name": "慢动作速度线",
+    "frames": 2,
+    "fps": 8,
+    "size": [
+      480,
+      270
+    ],
+    "blend": "lighter",
+    "anchor": "center",
+    "loop": true,
+    "mirrorHint": false,
+    "trigger": "慢动作期间全屏循环",
+    "files": [
+      "assets/vfx/slowmo_lines_0.png",
+      "assets/vfx/slowmo_lines_1.png"
+    ]
+  }
+]
