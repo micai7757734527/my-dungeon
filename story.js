@@ -76,12 +76,22 @@
       log.prepend(div);
     }
   }
-  function say(text, type = "info") {
+  function saySilent(text, type = "info") {
     recent.push({ text, type });
     if (recent.length > 3) recent.shift();
     renderStoryLines();
   }
+  function say(text, type = "info") {
+    saySilent(text, type);
+    try { window.StoryVoice?.onSay?.(text); } catch (error) { /* 配音失败不影响文本 */ }
+  }
   function scene(lines, gap = 1800) {
+    // 配音接管：由 voice.js 声画同步链式播放（显示一句→播完一句→下一句），衔接顺滑无卡顿；
+    // 未开启配音 / 引擎缺席时回退到原有定时器节奏。
+    const voice = window.StoryVoice;
+    if (voice?.playScene) {
+      try { voice.playScene(lines, gap, saySilent); return; } catch (error) { /* 降级 */ }
+    }
     lines.forEach((line, index) => {
       const text = typeof line === "string" ? line : line.text;
       const type = typeof line === "string" ? "info" : line.type || "info";
