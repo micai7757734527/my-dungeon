@@ -1,0 +1,424 @@
+/* ============================================================
+   hunter-style.css — 「猎人公会」视觉层
+   大地色 / 兽骨 / 锈铁 / 苔绿 / 琥珀灯火，皮革缝线与铆钉。
+   只改表现，不改玩法数值；与「冷峻画风」并存，加载在其后。
+   ============================================================ */
+
+body.hunter-visual {
+  --wood: #2a2620;
+  --wood-dark: #1d1a16;
+  --wood-deep: #12100d;
+  --plank: #4a4032;
+  --brass: #b98a4a;
+  --brass-dark: #7d5a2c;
+  --brass-light: #e2c48a;
+  --parchment: #cdbb92;
+  --parchment-dark: #a68f66;
+  --cream: #e4d7ba;
+  --muted: #b3a488;
+  --faint: #857763;
+  --gold: #e0a83c;
+  --green: #8aa05e;
+  --red: #b8563a;
+  --blue: #7d9aa8;
+  --purple: #9a86b0;
+  background:
+    radial-gradient(circle at 50% -16%, #2c2a1e 0, transparent 46%),
+    radial-gradient(circle at 10% 108%, #1a1f14 0, transparent 40%),
+    linear-gradient(180deg, #191712 0%, #12110d 60%, #0a0908 100%);
+}
+
+/* ---------- 顶栏：公会木牌 ---------- */
+body.hunter-visual .site-header {
+  position: relative;
+  border-bottom: 2px solid #4a4032;
+  box-shadow: 0 2px 0 #0c0a08, 0 3px 0 #6b5a3c;
+  background:
+    linear-gradient(90deg, #241f19 0%, #2c261d 50%, #241f19 100%);
+}
+body.hunter-visual .site-header::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -7px;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, #6b5a3c 0 14px, transparent 14px 26px);
+  opacity: .42;
+}
+
+body.hunter-visual .brand-mark {
+  background: linear-gradient(160deg, #4c4433, #241f18);
+  border: 2px solid #8a744e;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px #191510,
+    inset 0 2px 0 #a68a5c,
+    0 2px 0 #0b0907,
+    0 0 18px rgba(224, 168, 60, .14);
+  clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+}
+body.hunter-visual .brand-mark::before,
+body.hunter-visual .brand-mark::after { border-color: #b98a4a; }
+body.hunter-visual .brand-mark span {
+  color: #e6d3a8;
+  text-shadow: 0 0 10px rgba(224, 168, 60, .45), 0 2px 0 #000;
+  letter-spacing: -1px;
+}
+
+body.hunter-visual .brand h1 {
+  color: #e8dcc0;
+  letter-spacing: 3px;
+  text-shadow: 0 2px 0 #0b0907, 0 0 18px rgba(224, 168, 60, .12);
+}
+body.hunter-visual .brand h1::after {
+  content: "HUNTER GUILD";
+  display: block;
+  margin-top: 3px;
+  color: #8a744e;
+  font: 8px/1 var(--font-ascii);
+  letter-spacing: 3px;
+}
+body.hunter-visual .brand p {
+  color: #9c8d72;
+  letter-spacing: 1.5px;
+}
+body.hunter-visual .brand p span { color: #b98a4a; }
+
+/* ---------- 通用按钮：铆接铁牌 ---------- */
+body.hunter-visual .utility-button,
+body.hunter-visual .pixel-button,
+body.hunter-visual .tab-btn {
+  background:
+    linear-gradient(180deg, #4b4a40 0%, #34342c 52%, #24241e 100%);
+  border: 1px solid #6b6250;
+  border-radius: 2px;
+  color: #ded3b8;
+  box-shadow:
+    inset 0 1px 0 #8d8470,
+    inset 0 -2px 0 #171610,
+    0 2px 0 #0b0a08,
+    0 0 0 1px #14120e;
+  text-shadow: 0 1px 0 #000;
+  letter-spacing: .5px;
+}
+body.hunter-visual .utility-button:hover,
+body.hunter-visual .pixel-button:hover,
+body.hunter-visual .tab-btn:hover {
+  background: linear-gradient(180deg, #5e5040 0%, #423728 52%, #2e261b 100%);
+  border-color: #a8824a;
+  color: #ffe9bd;
+  box-shadow:
+    inset 0 1px 0 #b09468,
+    inset 0 -2px 0 #171610,
+    0 2px 0 #0b0a08,
+    0 0 12px rgba(224, 168, 60, .22);
+}
+body.hunter-visual .utility-button:active,
+body.hunter-visual .pixel-button:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 3px #000, 0 0 0 1px #14120e;
+}
+body.hunter-visual .utility-button[aria-pressed="true"] {
+  border-color: #d2a45a;
+  color: #2a1e10;
+  background: linear-gradient(180deg, #e0be7c 0%, #bc944e 55%, #9a7638 100%);
+  box-shadow: inset 0 1px 0 #ffe6ae, inset 0 -2px 0 #6b4c1e, 0 2px 0 #0b0a08, 0 0 14px rgba(224, 168, 60, .3);
+  text-shadow: 0 1px 0 rgba(255, 240, 200, .5);
+}
+
+body.hunter-visual .coin-purse {
+  background: linear-gradient(180deg, #2c2a22, #1b1914);
+  border: 1px solid #6b5a3c;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 #4a4032, 0 0 0 1px #0d0b08;
+}
+body.hunter-visual .coin-purse strong { color: #e8bc62; }
+body.hunter-visual .coin-icon { color: #e8bc62; filter: drop-shadow(0 0 4px rgba(224,168,60,.4)); }
+
+/* ---------- 游戏外框：兽骨嵌铁 ---------- */
+body.hunter-visual .game-frame {
+  border-color: #6b5a3c;
+  box-shadow:
+    0 0 0 3px #0d0b08,
+    0 0 0 5px #3f3828,
+    0 0 0 6px #1a1710,
+    0 18px 44px #000000d0,
+    inset 0 0 0 2px #14110c,
+    inset 0 3px 0 #5c4e34;
+}
+body.hunter-visual .game-frame::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  z-index: 4;
+  border: 1px solid rgba(224, 168, 60, .18);
+  box-shadow: inset 0 0 40px rgba(0,0,0,.55);
+}
+body.hunter-visual .frame-bar,
+body.hunter-visual .frame-bottom {
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.02) 0 2px, transparent 2px 5px),
+    linear-gradient(180deg, #2a241c, #1a1611);
+  color: #9c8d72;
+  border-color: #4a4032;
+}
+body.hunter-visual .frame-lights i { border-radius: 1px; }
+body.hunter-visual .frame-lights i:nth-child(1) { background: #b8563a; box-shadow: 0 0 6px #b8563a; }
+body.hunter-visual .frame-lights i:nth-child(2) { background: #e0a83c; box-shadow: 0 0 6px #e0a83c; }
+body.hunter-visual .frame-lights i:nth-child(3) { background: #8aa05e; box-shadow: 0 0 6px #8aa05e; }
+body.hunter-visual .location-label { color: #e4d7ba; letter-spacing: 3px; }
+body.hunter-visual .location-dot { background: #d2a45a; box-shadow: 0 0 8px #d2a45a; }
+body.hunter-visual .day-label { color: #8a7c66; }
+
+/* 画布：轻微去糖、提对比，让像素色更“脏”一点 */
+body.hunter-visual #gameCanvas {
+  filter: saturate(.8) contrast(1.12) brightness(.93) sepia(.045);
+}
+body.hunter-visual .canvas-wrap { border-color: #0c0a07; }
+body.hunter-visual .canvas-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 44%, transparent 56%, rgba(6,5,3,.55) 100%),
+    linear-gradient(180deg, rgba(10,12,10,.22) 0%, transparent 14%, transparent 82%, rgba(10,8,5,.3) 100%);
+}
+body.hunter-visual .canvas-glint { opacity: .18; }
+
+/* ---------- 任务条：公会羊皮纸 ---------- */
+body.hunter-visual .quest-strip {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.035) 0%, transparent 40%),
+    repeating-linear-gradient(90deg, rgba(120,90,50,.05) 0 3px, transparent 3px 6px),
+    linear-gradient(90deg, #2b2419 0%, #241e15 60%, #1a1610 100%);
+  border-color: #6b5a3c;
+  box-shadow: inset 4px 0 0 #b98a4a, inset 0 2px 0 #4a4032, inset 0 -2px 0 #0d0b08;
+}
+body.hunter-visual .quest-icon {
+  background: linear-gradient(160deg, #3a3428, #211d16);
+  border: 1px solid #a8824a;
+  color: #e8bc62;
+  box-shadow: inset 0 0 0 2px #14110c, 0 0 10px rgba(224,168,60,.18);
+  transform: rotate(-3deg);
+}
+body.hunter-visual .eyebrow { color: #c99a52; letter-spacing: 3px; }
+body.hunter-visual .quest-content strong { color: #eadfc4; letter-spacing: .5px; }
+body.hunter-visual .save-indicator { color: #8a7c66; }
+body.hunter-visual .save-indicator > span:first-child { background: #8aa05e; box-shadow: 0 0 6px #8aa05e; }
+
+/* ---------- 日志：皮革账本 ---------- */
+body.hunter-visual .message-box {
+  background:
+    linear-gradient(180deg, #221e17, #16130f);
+  border: 1px solid #4a4032;
+  border-left: 3px solid #7d5a2c;
+  box-shadow: inset 0 0 30px rgba(0,0,0,.5), 0 0 0 1px #0d0b08;
+}
+body.hunter-visual .message-heading { color: #c99a52; letter-spacing: 2px; }
+body.hunter-visual .message-log > div::before { content: "◆"; color: #7d5a2c; font-size: 8px; }
+body.hunter-visual .log-rare { color: #c9a0e0; }
+
+/* ---------- 侧边栏：猎人皮箱 ---------- */
+body.hunter-visual .side-panel {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(120,96,56,.12), transparent 40%),
+    linear-gradient(180deg, #26221a, #17140f);
+  border-color: #5c4e34;
+  box-shadow:
+    0 0 0 3px #0d0b08,
+    0 0 0 4px #3f3828,
+    0 14px 34px #000000b0,
+    inset 0 2px 0 #4a4032,
+    inset 0 0 50px rgba(0,0,0,.5);
+}
+body.hunter-visual .side-panel::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  border: 1px dashed rgba(185,138,74,.22);
+  border-radius: 2px;
+}
+body.hunter-visual .game-tabs { border-bottom-color: #4a4032; }
+body.hunter-visual .tab-btn {
+  background: linear-gradient(180deg, #3a352a, #26221a);
+  border-color: #4a4032;
+  color: #a89a80;
+}
+body.hunter-visual .tab-btn.active {
+  color: #2a1d0f;
+  background: linear-gradient(180deg, #dec089, #c2a061);
+  border-color: #e2c48a;
+  box-shadow: inset 0 -3px 0 #8f6d38, 0 0 12px rgba(224,168,60,.2);
+  text-shadow: 0 1px 0 rgba(255,245,215,.5);
+}
+body.hunter-visual .panel-heading h2 {
+  color: #e2c48a;
+  letter-spacing: 2px;
+  text-shadow: 0 1px 0 #000;
+}
+body.hunter-visual .panel-heading > span {
+  background: #2a241a;
+  border: 1px solid #7d5a2c;
+  color: #d9c79c;
+}
+body.hunter-visual .item-row {
+  background: linear-gradient(180deg, #26221a, #1d1913);
+  border: 1px solid #3f3828;
+  border-left: 3px solid #7d5a2c;
+}
+body.hunter-visual .item-row:hover { border-color: #7d5a2c; background: #2c261c; }
+body.hunter-visual .item-row.rarity-1 { border-left-color: #8aa05e; }
+body.hunter-visual .item-row.rarity-2 { border-left-color: #7d9aa8; }
+body.hunter-visual .item-row.rarity-3 { border-left-color: #b98ac8; background: linear-gradient(180deg, #2e2430, #1f181f); }
+body.hunter-visual .item-gem { filter: drop-shadow(0 0 5px currentColor); }
+
+/* 面板里的普通按钮不要被上面的大按钮样式撑坏 */
+body.hunter-visual .side-panel button:not(.tab-btn):not(.pixel-button) {
+  border-radius: 2px;
+}
+
+/* ---------- 底部操作条：猎人手册 ---------- */
+body.hunter-visual .controls-bar {
+  background: linear-gradient(180deg, #211d16, #14110d);
+  border-top: 2px solid #4a4032;
+  box-shadow: inset 0 2px 0 #3a3326, 0 -6px 18px rgba(0,0,0,.4);
+  color: #a89a80;
+}
+body.hunter-visual .controls-title { color: #c99a52; letter-spacing: 2px; }
+body.hunter-visual kbd {
+  background: linear-gradient(180deg, #d8c9a6, #b09a70);
+  border: 1px solid #6b5a3c;
+  border-bottom-width: 3px;
+  color: #241d12;
+  text-shadow: 0 1px 0 rgba(255,250,235,.55);
+  box-shadow: inset 0 1px 0 #f2e7cc;
+}
+body.hunter-visual .footer-note { color: #7d715e; font-style: italic; }
+
+/* ---------- 猎人开关的小标记 ---------- */
+body.hunter-visual #hunterBtn {
+  position: relative;
+  padding-left: 22px;
+}
+body.hunter-visual #hunterBtn::before {
+  content: "";
+  position: absolute;
+  left: 8px; top: 50%;
+  width: 7px; height: 7px;
+  margin-top: -4px;
+  background: #e0a83c;
+  box-shadow: 0 0 6px #e0a83c;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+body.hunter-visual #hunterBtn[aria-pressed="false"]::before {
+  background: #5c5446;
+  box-shadow: none;
+}
+
+/* ---------- 复古机械键：页面级 kbd 与按钮 ---------- */
+body.hunter-visual kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 2px 5px 3px;
+  border: 1px solid #1a150d;
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, #f0e2c0 0%, #ddcaa0 46%, #c8b183 100%);
+  color: #2b2011;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: 0 1px 0 rgba(255, 252, 240, .7);
+  box-shadow:
+    inset 0 1px 0 #fff8e4,
+    inset 0 -2px 0 #9c8355,
+    inset 0 0 0 1px rgba(255, 244, 214, .35),
+    0 2px 0 #100c07,
+    0 3px 3px rgba(0, 0, 0, .45);
+}
+body.hunter-visual kbd:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 3px rgba(60, 40, 16, .55), 0 0 0 #100c07;
+}
+body.hunter-visual .controls-bar > span {
+  gap: 5px;
+  padding: 2px 8px 2px 0;
+  border-right: 1px solid rgba(120, 98, 64, .28);
+}
+body.hunter-visual .controls-bar > span:last-child { border-right: 0; }
+
+/* 顶部工具按钮：加一层键面高光与下沉手感 */
+body.hunter-visual .utility-button {
+  position: relative;
+  padding-top: 4px;
+  padding-bottom: 5px;
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, #514c3e 0%, #3a362b 48%, #26231a 100%);
+  box-shadow:
+    inset 0 1px 0 #9a9078,
+    inset 0 -3px 0 #17150f,
+    0 3px 0 #0a0906,
+    0 4px 6px rgba(0, 0, 0, .45),
+    0 0 0 1px #14120e;
+}
+body.hunter-visual .utility-button:hover {
+  box-shadow:
+    inset 0 1px 0 #bda87a,
+    inset 0 -3px 0 #17150f,
+    0 3px 0 #0a0906,
+    0 4px 8px rgba(0, 0, 0, .45),
+    0 0 12px rgba(224, 168, 60, .28),
+    0 0 0 1px #14120e;
+}
+body.hunter-visual .utility-button:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 4px #000,
+    inset 0 -1px 0 #17150f,
+    0 0 0 1px #14120e;
+}
+body.hunter-visual .tab-btn:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, .8), 0 0 0 1px #14120e;
+}
+body.hunter-visual .tab-btn.active {
+  box-shadow:
+    inset 0 1px 0 #ffeec2,
+    inset 0 -3px 0 #8f6d38,
+    0 2px 0 #0a0906,
+    0 0 12px rgba(224, 168, 60, .25);
+}
+
+/* 面板页签：做成可按下的复古按键 */
+body.hunter-visual .game-tabs .tab-btn {
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, #4b4436 0%, #342f27 55%, #221e17 100%);
+  box-shadow:
+    inset 0 1px 0 #8f8163,
+    inset 0 -2px 0 #14110c,
+    0 2px 0 #0a0906;
+  color: #c9ba9a;
+  text-shadow: 0 -1px 0 #0a0806, 0 1px 0 rgba(255, 238, 200, .14);
+}
+body.hunter-visual .game-tabs .tab-btn:hover {
+  color: #f0e0b8;
+  background: linear-gradient(180deg, #5b513d 0%, #3f392c 55%, #2a251b 100%);
+  border-color: #8a744e;
+}
+body.hunter-visual .game-tabs .tab-btn.active {
+  transform: translateY(1px);
+  background: linear-gradient(180deg, #eccf95 0%, #c4a05f 58%, #a8813f 100%);
+  border-color: #e8cf9a;
+  color: #2b1d0d;
+  box-shadow:
+    inset 0 1px 0 #fff2cc,
+    inset 0 -2px 0 #7d5a2c,
+    0 1px 0 #0a0906,
+    0 0 10px rgba(224, 168, 60, .22);
+  text-shadow: 0 1px 0 rgba(255, 246, 214, .55);
+}
